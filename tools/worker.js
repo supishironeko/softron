@@ -5,8 +5,10 @@ const urls = new Set(FILES.map(file => new URL(file, self.registration.scope).hr
 const index = new URL('index.html', self.registration.scope).href
 
 self.addEventListener('install', event => {
+  // Reuse the fresh HTTP cache on first visit. Validate files for subsequent releases.
+  const policy = self.registration.active ? 'no-cache' : 'default'
   event.waitUntil(caches.open(name).then(cache => cache.addAll(
-    [...urls].map(url => new Request(url, { cache: 'reload' }))
+    [...urls].map(url => new Request(url, { cache: policy }))
   )))
 })
 self.addEventListener('activate', event => {

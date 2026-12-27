@@ -8,18 +8,21 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon-192.png" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
-    <link rel="preload" as="image" href="./softron.webp" />
+    <link rel="preload" as="image" href="./softron.webp" fetchpriority="high" />
+    <link rel="preload" as="image" href="./parts.webp" />
+    <link rel="preload" as="image" href="./shirts.webp" />
+    <link rel="preload" as="image" href="./faces.webp" />
     <title>Softron • Sahabat Rumah Pohon</title>
   </head>
   <body>
     <main id="home" aria-label="Rumah pohon Softron">
       <picture>
         <source media="(max-aspect-ratio: 3/4)" srcset="./portrait.webp" />
-        <img class="room" src="./treehouse.webp" alt="" draggable="false" />
+        <img class="room" src="./treehouse.webp" fetchpriority="high" alt="" draggable="false" />
       </picture>
       <picture>
         <source media="(max-aspect-ratio: 3/4)" srcset="./bedtime.webp" />
-        <img class="room moonlight" src="./night.webp" alt="" draggable="false" />
+        <img class="room moonlight" src="./night.webp" fetchpriority="low" alt="" draggable="false" />
       </picture>
       <div id="glow"></div>
       <div id="motes" aria-hidden="true"></div>

@@ -288,5 +288,8 @@ setInterval(tick, 1800)
 document.addEventListener('visibilitychange', tick)
 if (!state.persistent) notify('Penyimpanan diblokir. Progres hanya tersimpan selama sesi ini.', 5000)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => { /* Online mode is still playable. */ })
+  // Finish loading the room before fetching nonessential scenes for offline play.
+  const install = () => navigator.serviceWorker.register('./sw.js').catch(() => { /* Online mode is still playable. */ })
+  if (document.readyState === 'complete') install()
+  else window.addEventListener('load', install, { once: true })
 }
