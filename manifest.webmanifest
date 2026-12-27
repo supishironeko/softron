@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "Softron • Sahabat Rumah Pohon",
+  "short_name": "Softron",
+  "description": "Bicara dan bermain bersama Softron si monyet.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#138c88",
+  "background_color": "#138c88",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
