@@ -1,5 +1,5 @@
-const VERSION = 'bd137c26948c7f'
-const FILES = ["LICENSE-Baloo-2.txt","LICENSE-Nunito.txt","arcade.webp","assets/baloo-2-latin-wght-normal-BLAU-FGs.woff2","assets/index-CLrmfss1.css","assets/index-CkqSmOXv.js","assets/nunito-latin-wght-normal-DSmfDcam.woff2","bedtime.webp","faces.webp","icon-192.png","icon-512.png","index.html","manifest.webmanifest","night.webp","parts.webp","portrait.webp","shirts.webp","softron.webp","treehouse.webp"]
+const VERSION = '2fd2b0fe6280e9'
+const FILES = ["LICENSE-Baloo-2.txt","LICENSE-Nunito.txt","arcade.webp","assets/baloo-2-latin-wght-normal-BLAU-FGs.woff2","assets/index-BOf5QcYQ.js","assets/index-CLrmfss1.css","assets/nunito-latin-wght-normal-DSmfDcam.woff2","bedtime.webp","faces.webp","icon-192.png","icon-512.png","index.html","manifest.webmanifest","night.webp","parts.webp","portrait.webp","shirts.webp","softron.webp","treehouse.webp"]
 // FILES and VERSION are filled in by the build. Scope caches to this game's directory.
 const prefix = 'softron-' + self.registration.scope + '-'
 const name = prefix + VERSION
@@ -7,8 +7,10 @@ const urls = new Set(FILES.map(file => new URL(file, self.registration.scope).hr
 const index = new URL('index.html', self.registration.scope).href
 
 self.addEventListener('install', event => {
+  // Reuse the fresh HTTP cache on first visit. Validate files for subsequent releases.
+  const policy = self.registration.active ? 'no-cache' : 'default'
   event.waitUntil(caches.open(name).then(cache => cache.addAll(
-    [...urls].map(url => new Request(url, { cache: 'reload' }))
+    [...urls].map(url => new Request(url, { cache: policy }))
   )))
 })
 self.addEventListener('activate', event => {
