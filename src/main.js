@@ -1,0 +1,292 @@
+import './style.css'
+import './panels.css'
+import { createProgress, clothes } from './progress.js'
+import { createAudio } from './audio.js'
+import { createPet } from './pet.js'
+import { mountHud, panelContent } from './hud.js'
+import { icon } from './icons.js'
+import { installFeeding } from './feeding.js'
+import { mountArcade } from './arcade/index.js'
+
+const $ = q => document.querySelector(q)
+const progress = createProgress()
+const { state } = progress
+const audio = createAudio()
+const opts = { sound: true, music: false, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches }
+const prefsKey = 'softron.options.v1'
+try {
+  const stored = JSON.parse(localStorage.getItem(prefsKey))
+  for (const key in opts) if (typeof stored?.[key] === 'boolean') opts[key] = stored[key]
+} catch { /* Gameplay is available even when storage is disabled. */ }
+
+const home = $('#home'), panel = $('#panel'), arcade = $('#arcade')
+const update = mountHud($('#hud'), state)
+let view = '', tab = 'shirt', preview = null, voice = 'idle', cleanupGame
+const display = Object.create(state, {
+  outfit: { get: () => preview ? { ...state.outfit, [tab]: preview.id } : state.outfit },
+})
+const pet = createPet($('#pet'), display, { onAction: interact, reducedMotion: () => opts.reduced })
+installFeeding(panel, $('#pet'), pet, id => interact('eat', id))
+function syncOptions() {
+  document.body.classList.toggle('reduced', opts.reduced)
+  audio.setSound(opts.sound)
+  audio.setMusic(opts.music)
+}
+syncOptions()
+update()
+document.addEventListener('pointerdown', () => audio.unlock(), { passive: true })
+document.addEventListener('keydown', () => audio.unlock())
+
+let noteTimer
+function notify(text, delay = 1900) {
+  const el = panel.open ? $('#panel .notice') : $('#toast')
+  el.textContent = text
+  el.hidden = false
+  clearTimeout(noteTimer)
+  noteTimer = setTimeout(() => { el.hidden = true }, delay)
+}
+const motes = $('#motes')
+for (let i = 0; i < 20; i++) {
+  const mote = document.createElement('i')
+  mote.style.cssText = `left:${Math.random()*96}%;top:${12+Math.random()*63}%;animation-delay:-${Math.random()*11}s;animation-duration:${6+Math.random()*6}s`
+  motes.append(mote)
+}
+
+function particles(kind, count = 8) {
+  if (opts.reduced) return
+  for (let i = 0; i < count; i++) {
+    const spark = document.createElement('span')
+    const side = Math.random() > .5 ? 1 : -1
+    const bubble = kind === 'bubble'
+    spark.className = bubble ? 'bubble' : ''
+    if (!bubble) spark.innerHTML = icon(kind)
+    const r = Math.random()
+    spark.style.cssText = `--dx:${side * (40 + r * 105)}%;left:${50 + side * (4 + Math.random() * 20)}%;top:${(bubble ? 60 : 40) + Math.random() * 13}%;width:${3 + Math.random() * 4}%;animation-delay:${i * (bubble ? 59 : 48)}ms`
+    $('#particles').append(spark)
+    setTimeout(() => spark.remove(), 1400 + i * 65)
+  }
+}
+function close() {
+  panel.close()
+  view = ''
+  preview = null
+  panel.innerHTML = ''
+  document.body.classList.remove('tray-open')
+}
+function render(keepScroll = true) {
+  const scrolled = keepScroll && panel.querySelector('.choices')?.scrollLeft
+  const old = panel.querySelector(':focus')?.dataset
+  const tray = ['care', 'wardrobe', 'food'].includes(view)
+  panel.className = tray ? `tray ${view}` : `card ${view}`
+  panel.innerHTML = panelContent(view, state, opts, tab, preview) + '<div class="notice" role="status" hidden></div>'
+  document.body.classList.toggle('tray-open', tray)
+  if (!panel.open) panel.showModal()
+  if (scrolled) panel.querySelector('.choices').scrollLeft = scrolled
+  if (old) {
+    const [key] = Object.keys(old)
+    if (key) panel.querySelector(`[data-${key}="${old[key]}"]`)?.focus({ preventScroll: true })
+  }
+}
+function open(name) {
+  audio.cancelVoice()
+  audio.play('open')
+  $('#toast').hidden = true
+  preview = null
+  tab = 'shirt'
+  view = name
+  render(false)
+  if (view === 'photo') photo()
+}
+function photo() {
+  const picture = $('#picture'), ctx = picture.getContext('2d')
+  const room = state.sleeping ? $('.moonlight') : $('.room')
+  const size = picture.width
+  const dim = Math.min(room.naturalWidth, room.naturalHeight)
+  ctx.drawImage(room, (room.naturalWidth - dim) / 2, (room.naturalHeight - dim) * .65, dim, dim, 0, 0, size, size)
+  const petCanvas = $('#pet')
+  if (petCanvas.classList.contains('ready')) ctx.drawImage(petCanvas, 86, -75, 908, 976)
+  else ctx.drawImage($('.standby'), 203, 122, 700, 700)
+}
+
+function feedback(result) {
+  update()
+  if (!result.ok) { audio.play('error'); notify(result.message); return false }
+  if (result.levelUp) {
+    audio.play('reward')
+    particles('coin', 14)
+  }
+  return true
+}
+function interact(type, id) {
+  if (state.sleeping) type = 'wake'
+  audio.cancelVoice()
+  const result = progress.act(type, id)
+  if (!feedback(result)) return
+  if (view) close()
+  pet.animate(type, id)
+  audio.play(({ dance: 'laugh', brush: 'wash', toilet: 'wash' })[type] ?? type)
+  if (type === 'pet') particles('heart', 6)
+  if (type === 'punch' || type === 'jump' || type === 'dance') particles('star')
+  if (type === 'wash' || type === 'brush') particles('bubble', 23)
+  if (type === 'eat') particles('heart', 4)
+  if (['eat','wash','toilet','brush','punch','dance','wake'].includes(type) && !result.levelUp) notify(result.message)
+  if (result.levelUp) notify(result.message, 2600)
+}
+
+function setVoice(next) {
+  voice = next
+  pet.setVoice(next)
+  const widget = $('#voice')
+  widget.hidden = next === 'idle'
+  $('#home').dataset.voice = next
+  $('.talk b').textContent = ({ idle: 'Bicara', requesting: 'Batal', recording: 'Selesai', playing: 'Berhenti' })[next]
+  $('#voice span').textContent = ({ recording: 'Aku dengarkan…', playing: 'Giliranku!', requesting: 'Izinkan mikrofon…' })[next] || ''
+  if (next === 'playing') {
+    const result = progress.act('talk')
+    if (feedback(result) && result.levelUp) notify(result.message, 2600)
+  }
+}
+function talk() {
+  if (voice === 'recording') return audio.stopVoice()
+  if (voice !== 'idle') return audio.cancelVoice()
+  $('#toast').hidden = true
+  audio.startVoice({
+    onState: setVoice,
+    onLevel: volume => {
+      pet.level(volume)
+      $('#voice').style.setProperty('--volume', volume)
+    },
+    onError: message => notify(message, 4400),
+  })
+}
+function play() {
+  close()
+  audio.cancelVoice()
+  audio.setMusic(false)
+  home.inert = true
+  pet.pause(true)
+  arcade.hidden = false
+  let prize
+  cleanupGame = mountArcade(arcade, {
+    soundEnabled: opts.sound,
+    onReward(result) { prize = progress.act('game', result); update() },
+    onExit() {
+      cleanupGame?.()
+      cleanupGame = undefined
+      home.inert = false
+      arcade.hidden = true
+      pet.pause(false)
+      audio.setMusic(opts.music)
+      if (prize?.ok) {
+        notify(prize.message)
+        pet.animate('reward')
+        particles('coin')
+        audio.play('reward')
+      }
+      $('.dock .play').focus({ preventScroll: true })
+    },
+  })
+}
+function wear(id) {
+  const piece = clothes.find(c => c.id === id)
+  if (piece && !state.owned.includes(id)) {
+    preview = piece
+    audio.play('tap')
+  } else {
+    preview = null
+    feedback(progress.equip(id))
+    audio.play('dress')
+    pet.animate('dress')
+  }
+  render()
+}
+function handle(cmd) {
+  if (cmd !== 'talk') audio.cancelVoice()
+  if (state.sleeping && ['sleep','food','care','play','talk','wardrobe','petHelp'].includes(cmd)) {
+    interact('wake')
+    if (cmd === 'sleep') return
+  }
+  switch (cmd) {
+    case 'play': play(); break
+    case 'talk': talk(); break
+    case 'cancel': break
+    case 'sleep': if (view) close(); interact('sleep'); break
+    case 'wash': case 'brush': case 'toilet': case 'dance': interact(cmd); break
+    case 'petHelp': close(); notify('Usap kepala Softron tiga kali!'); break
+    case 'close': audio.play('close'); close(); break
+    case 'undo': preview = null; render(); break
+    case 'buy':
+      if (preview && feedback(progress.buy(preview.id))) {
+        wear(preview.id)
+        audio.play('buy')
+        particles('star')
+      }
+      break
+    case 'claimDaily':
+      if (feedback(progress.daily())) { close(); audio.play('reward'); particles('coin'); notify(`+${state.dailyReward} koin!`) }
+      break
+    case 'reset':
+      try { localStorage.removeItem('softron_arcade_records_v1') } catch { /* session only */ }
+      progress.reset()
+      close()
+      update()
+      pet.animate('wave')
+      break
+    case 'savePhoto': {
+      const a = document.createElement('a')
+      a.download = 'Softron-' + new Date().toISOString().slice(0,10) + '.png'
+      a.href = $('#picture').toDataURL('image/png')
+      a.click()
+      audio.play('tap')
+      break
+    }
+    default: open(cmd)
+  }
+}
+document.addEventListener('click', event => {
+  if (cleanupGame) return
+  const btn = event.target.closest('button')
+  if (!btn) return
+  const data = btn.dataset
+  if (data.action) handle(data.action)
+  else if (data.eat) interact('eat', data.eat)
+  else if (data.slot) { tab = data.slot; preview = null; audio.play('tap'); render(false) }
+  else if (data.wear) wear(data.wear)
+  else if (data.claim) {
+    const result = progress.claim(data.claim)
+    if (feedback(result)) { render(); notify(result.message); audio.play('reward') }
+  } else if (data.switch) {
+    opts[data.switch] = !opts[data.switch]
+    try { localStorage.setItem(prefsKey, JSON.stringify(opts)) } catch { /* session only */ }
+    syncOptions()
+    audio.play('tap')
+    btn.setAttribute('aria-checked', opts[data.switch])
+  }
+})
+panel.addEventListener('click', e => {
+  if (e.target !== panel) return
+  const b = panel.getBoundingClientRect()
+  if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) close()
+})
+panel.addEventListener('cancel', e => { e.preventDefault(); close() })
+document.addEventListener('keydown', e => { if (e.key === 'Escape') audio.cancelVoice() })
+function tick() {
+  if (progress.tick().changed) {
+    update()
+    if (['quest', 'daily', 'profile'].includes(view)) render()
+  }
+}
+function needHint() {
+  if (state.sleeping || view || cleanupGame || voice !== 'idle' || document.hidden || !$('#toast').hidden) return
+  const needs = { hunger: 'Aku lapar. Ada pisang?', hygiene: 'Aku ingin mandi!', energy: 'Aku mengantuk…', fun: 'Ayo main bersama!' }
+  const key = Object.keys(needs).sort((a, b) => state[a] - state[b])[0]
+  if (state[key] < 25) notify(needs[key], 3500)
+}
+setTimeout(needHint, 4800)
+setInterval(needHint, 90000)
+setInterval(tick, 1800)
+document.addEventListener('visibilitychange', tick)
+if (!state.persistent) notify('Penyimpanan diblokir. Progres hanya tersimpan selama sesi ini.', 5000)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => { /* Online mode is still playable. */ })
+}

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#138c88" />
+    <meta name="description" content="Kenalan dengan Softron! Ajak monyet kecil ini bicara, beri dia makan, dandani, dan kumpulkan koin di rumah pohonnya." />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon-192.png" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+    <link rel="preload" as="image" href="./softron.webp" />
+    <title>Softron • Sahabat Rumah Pohon</title>
+  </head>
+  <body>
+    <main id="home" aria-label="Rumah pohon Softron">
+      <picture>
+        <source media="(max-aspect-ratio: 3/4)" srcset="./portrait.webp" />
+        <img class="room" src="./treehouse.webp" alt="" draggable="false" />
+      </picture>
+      <picture>
+        <source media="(max-aspect-ratio: 3/4)" srcset="./bedtime.webp" />
+        <img class="room moonlight" src="./night.webp" alt="" draggable="false" />
+      </picture>
+      <div id="glow"></div>
+      <div id="motes" aria-hidden="true"></div>
+      <div id="stage">
+        <img class="standby" src="./softron.webp" alt="" draggable="false"/>
+        <canvas id="pet" role="button" tabindex="0" aria-label="Softron. Ketuk untuk berinteraksi atau usap untuk mengelus."></canvas>
+        <div id="particles" aria-hidden="true"></div>
+      </div>
+      <div id="hud"></div>
+    </main>
+    <dialog id="panel" aria-labelledby="panel-name"></dialog>
+    <div id="arcade" hidden></div>
+    <div id="toast" role="status" hidden></div>
+    <noscript>Aktifkan JavaScript untuk bermain dengan Softron.</noscript>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

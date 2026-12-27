@@ -1,0 +1,77 @@
+import { test, expect } from '@playwright/test'
+
+// Chromium supplies sound, while its native permission, recording, decoding
+// and playback APIs still run. No physical microphone is requested.
+test.use({
+  launchOptions: { args: ['--use-fake-device-for-media-stream'] },
+  permissions: ['microphone'],
+})
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const probe = window.voiceProbe = { requests: 0, tracks: [], playbacks: [] }
+    const getMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+    navigator.mediaDevices.getUserMedia = async options => {
+      probe.requests++
+      const stream = await getMedia(options)
+      probe.tracks.push(...stream.getTracks())
+      return stream
+    }
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      start.apply(this, args)
+      probe.playbacks.push({
+        rate: this.playbackRate.value,
+        micReleased: probe.tracks.every(track => track.readyState === 'ended'),
+      })
+    }
+  })
+  await page.goto('./')
+})
+
+const talk = page => page.locator('[data-action="talk"]')
+const voice = (page, state) => page.locator(`#home[data-voice="${state}"]`)
+
+async function record(page) {
+  await talk(page).click()
+  await expect(voice(page, 'recording')).toBeVisible()
+  await expect(talk(page)).toContainText('Selesai')
+  expect(await page.evaluate(() => window.voiceProbe.tracks.some(t => t.readyState === 'live'))).toBe(true)
+}
+
+test.afterEach(async ({ page }) => {
+  await expect(voice(page, 'idle')).toBeVisible({ timeout: 8500 })
+  await expect(page.locator('#voice')).toBeHidden()
+  await expect(talk(page)).toContainText('Bicara')
+  expect(await page.evaluate(() => window.voiceProbe.tracks.map(t => t.readyState).filter(s => s !== 'ended'))).toEqual([])
+  expect(await page.pageErrors()).toEqual([])
+})
+
+test('Softron menutup mikrofon sebelum otomatis menirukan suara bernada tinggi', async ({ page }) => {
+  await record(page)
+  // Allow the complete recording window and native codec processing.
+  await expect(voice(page, 'playing')).toBeVisible({ timeout: 11000 })
+  await expect(talk(page)).toContainText('Berhenti')
+  const plays = await page.evaluate(() => window.voiceProbe.playbacks)
+  expect(plays).toHaveLength(1)
+  expect(plays[0].rate).toBeGreaterThan(1)
+  expect(plays[0].micReleased).toBe(true)
+})
+
+test('membatalkan rekaman melepas mikrofon tanpa memutar ulang', async ({ page }) => {
+  await record(page)
+  await page.locator('#voice [data-action="cancel"]').click()
+  await expect(voice(page, 'idle')).toBeVisible()
+  expect(await page.evaluate(() => window.voiceProbe.playbacks)).toEqual([])
+})
+
+test.describe('Izin mikrofon ditolak', () => {
+  test.use({ permissions: [] })
+
+  test('menampilkan petunjuk tanpa membuka jalur audio', async ({ page }) => {
+    await talk(page).click()
+    await expect(page.locator('#toast')).toBeVisible()
+    await expect(page.locator('#toast')).toContainText('Izinkan mikrofon')
+    expect(await page.evaluate(() => window.voiceProbe)).toEqual({ requests: 1, tracks: [], playbacks: [] })
+  })
+})
