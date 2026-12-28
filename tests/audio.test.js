@@ -167,6 +167,37 @@ test('meal cues stop on mute, recording or hidden tab and never queue for later'
   assert.equal(clips.length, 3)
 })
 
+test('groom cues are short, centered and distinct, with crisper texture for toothbrush', async t => {
+  const { audio, clips, fake } = setup(t)
+  let seed = 29
+  t.mock.method(Math, 'random', () => {
+    seed = seed * 16807 % 2147483647
+    return seed / 2147483647
+  })
+  const texture = {}
+  const durations = {}
+  for (const name of ['lather', 'bristle']) {
+    fake.now += 450
+    await audio.play(name)
+    const { source } = clips.at(-1)
+    const { buffer } = source
+    const data = buffer.getChannelData(0)
+    assert.deepEqual(data, buffer.getChannelData(1))
+    assert.ok(data.every(Number.isFinite))
+    assert.ok(Math.abs(data[0]) < .001 && Math.abs(data.at(-1)) < .001)
+    const peak = data.reduce((max, x) => Math.max(max, Math.abs(x)), 0)
+    assert.ok(peak > .02 && peak < .35)
+    assert.ok(buffer.duration > .1 && buffer.duration < .3)
+    durations[name] = buffer.duration
+    const attack = data.subarray(0, Math.round(buffer.sampleRate * .05))
+    texture[name] = attack.reduce((n, x, i) => i ? n + (x - attack[i - 1]) ** 2 : n, 0)
+    source.onended()
+    assert.equal(source.disconnected, true)
+  }
+  assert.notEqual(durations.lather, durations.bristle)
+  assert.ok(texture.bristle > texture.lather * 1.5)
+})
+
 test('reactions respect sound preferences, hidden tabs and the entire voice session', async t => {
   const { audio, page, start, clips } = setup(t)
   audio.setSound(false)

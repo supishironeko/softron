@@ -96,8 +96,9 @@ export function panelContent(view, state, options, tab, preview) {
           <button class="tile remove" data-wear="none-${tab}" aria-pressed="${!preview && !state.outfit[tab]}"><i>×</i>Lepas</button></div>
           ${preview ? `<aside class="purchase">${go('undo','Batal','secondary')}${go('buy', `Beli & pakai ${price(preview.price)}`)}</aside>` : ''}`
       case 'care':
-        return `<div class="choices">${[['wash', 'Mandi', 'wash'], ['brush', 'Sikat gigi', 'brush'], ['toilet', 'Toilet', 'toilet'], ['dance', 'Joget', 'heart']].map(([action, label, symbol]) =>
-          `<button data-action="${action}" class="tile">${draw(symbol)}${label}</button>`).join('')}</div>`
+        return `<p class="care-hint" id="care-hint">Ketuk untuk langsung merawat, atau seret sabun &amp; sikat gigi ke Softron.</p>
+        <div class="choices care-list">${[['wash', 'Mandi', 'wash', true], ['brush', 'Sikat gigi', 'brush', true], ['toilet', 'Toilet', 'toilet', false], ['dance', 'Joget', 'heart', false]].map(([action, label, symbol, draggable]) =>
+          `<button data-action="${action}"${draggable ? ` data-groom="${action}" aria-describedby="care-hint"` : ''} class="tile">${draw(symbol)}${label}</button>`).join('')}</div>`
       case 'daily':
         return `<div class="present">${draw('gift')}</div>
           <h3>Hari ke-${state.streak + Number(state.dailyReady)}</h3>
@@ -128,7 +129,7 @@ export function panelContent(view, state, options, tab, preview) {
           <li><b>Ketuk dua kali</b> di tempat yang sama untuk pukulan kartun. Kepala, perut, tangan, kaki, dan ekornya punya reaksi berbeda.</li>
           <li><b>Lompat</b> dengan menggeser ke atas atau mengetuk kakinya. Ketuk ekornya untuk joget.</li>
           <li><b>Bicara</b> dengan mengetuk mikrofon. Setelah hening atau paling lama 7 detik, Softron menirukan suaramu. Rekaman hanya diproses di perangkat ini, lalu dibuang.</li>
-          <li><b>Rawat</b> Softron dengan makanan, mandi, sikat gigi, dan tidur. Ketuk bintang untuk melihat kondisinya.</li>
+          <li><b>Rawat</b> Softron dengan makanan, mandi, sikat gigi, dan tidur. Ketuk Mandi atau Sikat gigi untuk cepat, atau seret sabun dan sikat gigi langsung ke Softron agar berbusa.</li>
           <li><b>Main</b> untuk mendapat koin dan XP. Pilih Baju untuk mencoba pakaian sebelum membeli.</li>
           </ul>${go('close','Ayo main!')}`
       case 'confirm':

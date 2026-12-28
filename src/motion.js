@@ -1,3 +1,4 @@
+import { createGroom } from './groom.js'
 import { createMeal } from './meal.js'
 import { reflexDuration, sampleReflex } from './reflex.js'
 
@@ -15,7 +16,7 @@ const joints = ['headX','headY','headTilt','chestX','chestY','chestTilt','leftAr
 // Time-based, so that easing has the same feel at 20 and 120 frames per second.
 export function createMotion({ random = Math.random, since = performance.now() } = {}) {
   let action = '', contact, start = since, duration = 0, previous, last, lastTime = since
-  let meal, stroke, look, lookAt = -Infinity, food, volume = 0, voice = 'idle'
+  let meal, groom, liveGroom, stroke, look, lookAt = -Infinity, food, volume = 0, voice = 'idle'
   let eyeX = 0, eyeY = 0, turn = 0, nod = 0, talk = 0, listen = 0, touch = 0
   let caress = 0, blinkAt = since + 2400, secondBlink = false
   function animate(name, detail, now) {
@@ -24,7 +25,10 @@ export function createMotion({ random = Math.random, since = performance.now() }
     start = now
     contact = detail
     meal = name === 'eat' ? createMeal(detail) : null
-    duration = name === 'punch' ? reflexDuration(detail.part, detail.variation) : meal?.duration || durations[name] || 0
+    groom = name === 'wash' || name === 'brush' ? createGroom({ mode: name, ...(detail || {}) }) : null
+    liveGroom = null
+    duration = name === 'punch' ? reflexDuration(detail.part, detail.variation)
+      : meal?.duration || groom?.duration || durations[name] || 0
   }
 
   function sample(now, state, reduced) {
@@ -40,9 +44,12 @@ export function createMotion({ random = Math.random, since = performance.now() }
     const breathe = sin(t * (sleeping ? 1.7 : 2.45)) + .17 * sin(t * 4.7)
     const reflex = a === 'punch' ? sampleReflex(contact.part, side, age, contact.variation) : null
     const eating = a === 'eat' ? meal.sample(age, reduced) : null
-    const target = food || stroke || (eating ? eating.snack : now - lookAt < 2800 ? look : null)
+    const grooming = (a === 'wash' || a === 'brush') && groom ? groom.sample(age, reduced) : null
+    const groomTarget = liveGroom?.look || (grooming?.tool
+      ? (grooming.mode === 'brush' ? { x: 580, y: 544 } : grooming.tool) : null)
+    const target = food || groomTarget || stroke || (eating ? eating.snack : now - lookAt < 2800 ? look : null)
     const x = target ? clamp((target.x - 575) / 456, -1, 1) : 0
-    const y = target ? clamp((target.y - 375) / (eating || food ? 295 : 515), -1, 1) : 0
+    const y = target ? clamp((target.y - 375) / (eating || food || groomTarget ? 295 : 515), -1, 1) : 0
     const moving = !sleeping && !reflex
     const glanceAtHand = contact?.part === 'hand' && (reflex?.face === 'left' || reflex?.face === 'right')
     const glanceAtFoot = contact?.part === 'foot' && reflex?.face === 'down'
@@ -60,7 +67,7 @@ export function createMotion({ random = Math.random, since = performance.now() }
     talk = follow(talk, level, dt, level > talk ? .026 : .071)
 
     const pose = {
-      action: a, p, age, rest, height: 0, shift: 0, fold: 0, meal: eating, jaw: 0,
+      action: a, p, age, rest, height: 0, shift: 0, fold: 0, meal: eating, groom: grooming, jaw: 0,
       headX: turn * 16, headY: -breathe * 5 + nod * 11 + rest * 38,
       headTilt: .022 * sin(t * 1.37) + turn * .082 + rest * .14,
       chestX: 3 * sin(t * 1.05), chestY: -breathe * 6 + rest * 112,
@@ -170,11 +177,29 @@ export function createMotion({ random = Math.random, since = performance.now() }
       pose.chestY += 11 * wave
       pose.brow += .46 * wave
       pose.tail -= .11 * wave
-    } else if (a === 'brush' || a === 'wash') {
-      pose.face = a === 'wash' ? 'laugh' : 'happy'
-      pose.headTilt += ripple * .085
-      pose.leftArm += .32 * ripple + .38 * wave
-      pose.rightArm -= .32 * ripple - .38 * wave
+    } else if (grooming) {
+      const { mode, scrub, rinse, wiggle, jaw, blink } = grooming
+      pose.jaw = jaw
+      pose.blink = Math.max(pose.blink, blink)
+      if (mode === 'brush') {
+        pose.face = rinse > .12 ? 'laugh' : scrub > .05 ? 'smile' : 'happy'
+        pose.headTilt += .06 * wiggle
+        pose.headY += 8 * scrub - 10 * rinse
+        pose.brow += .35 * scrub + .5 * rinse
+        pose.leftArm += .28 * scrub + .55 * rinse
+        pose.rightArm += .28 * scrub + .55 * rinse
+        pose.tail += .14 * rinse * sin(age * 11)
+      } else {
+        pose.face = rinse > .15 ? 'laugh' : scrub > .25 ? 'smile' : 'happy'
+        pose.headTilt += .11 * wiggle
+        pose.headX += 14 * wiggle
+        pose.headY += 10 * scrub - 12 * rinse
+        pose.chestTilt += .05 * wiggle
+        pose.chestY += 8 * scrub - 8 * rinse
+        pose.leftArm += .34 * scrub + .62 * rinse + .22 * wiggle
+        pose.rightArm += .34 * scrub + .62 * rinse - .22 * wiggle
+        pose.tail += .18 * (scrub + rinse) * sin(age * 10)
+      }
     } else if (a === 'toilet') {
       pose.face = 'smile'
       pose.chestY += 90 * wave
@@ -206,6 +231,28 @@ export function createMotion({ random = Math.random, since = performance.now() }
       pose.brow += hungry ? .42 : .16
       pose.headY += hungry && food.near ? 9 : 0
     }
+    if (liveGroom && !sleeping) {
+      const active = liveGroom.onTarget ? 1 : 0
+      const sway = sin(t * (liveGroom.mode === 'brush' ? 14 : 9)) * active
+      if (liveGroom.mode === 'brush') {
+        pose.face = 'smile'
+        pose.jaw = Math.max(pose.jaw, liveGroom.jaw)
+        pose.brow += .32 * active + .15
+        pose.headY += 6 * active
+        pose.headTilt += .045 * sway
+        pose.leftArm += .22 * active
+        pose.rightArm += .22 * active
+      } else {
+        pose.face = active ? (liveGroom.progress > .55 ? 'laugh' : 'smile') : 'happy'
+        pose.headTilt += .09 * sway
+        pose.headX += 10 * sway
+        pose.chestTilt += .04 * sway
+        pose.leftArm += .35 * active + .16 * sway
+        pose.rightArm += .35 * active - .16 * sway
+        pose.tail += .16 * active * sin(t * 9)
+        pose.brow += .35 * active
+      }
+    }
     if (sleeping) pose.face = 'asleep'
 
     if (now > blinkAt + 165) {
@@ -236,9 +283,13 @@ export function createMotion({ random = Math.random, since = performance.now() }
     stroke(value) { stroke = value },
     look(value, now) { look = value; lookAt = now },
     food(value) { food = value },
+    groom(value) { liveGroom = value },
     voice(value, now) {
       voice = value
-      if (value !== 'idle') animate('', null, now)
+      if (value !== 'idle') {
+        liveGroom = null
+        animate('', null, now)
+      }
       if (value === 'idle') volume = 0
     },
     level(value) { volume = clamp(value) },

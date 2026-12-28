@@ -1,4 +1,5 @@
 import { accessory } from './accessories.js'
+import { createScrub, nearBrushZone, nearWashZone } from './groom.js'
 import { nearMouth } from './meal.js'
 import { fruit } from './fruit.js'
 import { icon } from './icons.js'
@@ -37,7 +38,7 @@ export function itemArt(id) {
   return `<svg viewBox="${viewBox}" aria-hidden="true"><image href="${source(accessory(id))}" x="0" y="-150" width="1254" height="850"/></svg>`
 }
 
-export function createPet(canvas, state, { onAction, reducedMotion, onMealCue }) {
+export function createPet(canvas, state, { onAction, reducedMotion, onMealCue, onGroomCue }) {
   const ctx = canvas.getContext('2d')
   const images = Object.fromEntries(['softron', 'faces', 'shirts', 'parts'].map(id => [id, load('./' + id + '.webp')]))
   const props = {}
@@ -54,10 +55,13 @@ export function createPet(canvas, state, { onAction, reducedMotion, onMealCue })
   const motion = createMotion()
   const fx = createTouchFX()
   const { begin, mark, hit } = createAnatomy(ctx)
-  let paused = false, ready = false, lastDraw = -Infinity, contact, food, headFrame, lastCue, voice = 'idle'
+  let paused = false, ready = false, lastDraw = -Infinity, contact, food, headFrame
+  let lastCue, lastGroomCue, scrub = null, voice = 'idle'
 
   function animate(name, detail) {
     const now = performance.now()
+    scrub = null
+    motion.groom(null)
     contact = detail?.part ? detail : null
     if (contact) {
       canvas.dataset.part = contact.part
@@ -65,6 +69,7 @@ export function createPet(canvas, state, { onAction, reducedMotion, onMealCue })
     }
     motion.animate(name, detail, now)
     lastCue = null
+    lastGroomCue = null
     if (name === 'eat') {
       food = 'food-' + detail.id
       prop(food)
@@ -168,7 +173,7 @@ export function createPet(canvas, state, { onAction, reducedMotion, onMealCue })
       layer('foot', side, images.parts, pieces.leg, [297, 889, 271, 363]))
     ctx.restore()
   }
-  function chest(pose, outfit) {
+  function chest(pose, outfit, live) {
     ctx.save()
     ctx.translate(pose.chestX, pose.chestY)
     pivot(575, 928, pose.chestTilt, () => {
@@ -186,8 +191,14 @@ export function createPet(canvas, state, { onAction, reducedMotion, onMealCue })
         headFrame = ctx.getTransform()
         drawPortrait(ctx, images, pose, outfit, contact, prop, mark)
         if (pose.meal?.snack) serve(pose.meal.snack)
+        if (pose.groom?.mode === 'brush') {
+          drawFoam(pose.groom.bubbles, 'brush')
+          if (pose.groom.tool) drawTool('brush', pose.groom.tool)
+          drawGlints(pose.groom.glints)
+        } else if (live?.mode === 'brush') {
+          drawFoam(live.bubbles, 'brush')
+        }
       })
-      if (pose.action === 'brush' || pose.action === 'wash') useProp(pose)
     })
     ctx.restore()
   }
@@ -213,19 +224,76 @@ export function createPet(canvas, state, { onAction, reducedMotion, onMealCue })
     ctx.drawImage(sprite, -50, -50, 100, 100)
     ctx.restore()
   }
-  function useProp({ action: a, p }) {
-    const sprite = prop(a)
-    const size = 222 * Math.min(1, Math.sin(p * Math.PI) * 3)
-    const x = a === 'brush' ? 626 + Math.sin(p * 40) * 92 : 584 + 239 * Math.sin(p * 12)
-    const y = a === 'brush' ? 554 : 290 + 80 * Math.sin(p * 24)
-    if (sprite && size > 0) ctx.drawImage(sprite, x - size / 2, y - size / 2, size, size)
+  function drawFoam(bubbles, mode) {
+    if (!bubbles?.length) return
+    const mint = mode === 'brush'
+    ctx.save()
+    for (const b of bubbles) {
+      if (b.alpha <= .01 || b.r < 2) continue
+      ctx.save()
+      ctx.globalAlpha = b.alpha
+      const grad = ctx.createRadialGradient(b.x - b.r * .28, b.y - b.r * .28, b.r * .1, b.x, b.y, b.r)
+      grad.addColorStop(0, '#ffffff')
+      grad.addColorStop(.58, mint ? (b.tint ? '#e3fff9' : '#f2fffd') : (b.tint ? '#e7f8ff' : '#fff5fa'))
+      grad.addColorStop(1, mint ? '#9bf0dfcc' : '#8fdfffcc')
+      ctx.fillStyle = grad
+      ctx.beginPath()
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.lineWidth = Math.max(1.6, b.r * .09)
+      ctx.strokeStyle = mint ? '#ffffffdd' : '#ffffffec'
+      ctx.stroke()
+      ctx.fillStyle = '#ffffff'
+      ctx.beginPath()
+      ctx.ellipse(b.x - b.r * .3, b.y - b.r * .32, b.r * .26, b.r * .16, -.55, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
+    ctx.restore()
+  }
+  function drawGlints(glints) {
+    if (!glints?.length) return
+    ctx.save()
+    for (const g of glints) {
+      if (g.size < 2) continue
+      ctx.save()
+      ctx.globalAlpha = g.alpha
+      ctx.translate(g.x, g.y)
+      const r = g.size
+      ctx.beginPath()
+      ctx.moveTo(0, -r)
+      for (const s of [1, -1]) {
+        ctx.quadraticCurveTo(0, 0, r * s * .85, 0)
+        ctx.quadraticCurveTo(0, 0, 0, r * s)
+      }
+      ctx.fillStyle = '#fffef0'
+      ctx.shadowColor = '#6beeff'
+      ctx.shadowBlur = 10
+      ctx.fill()
+      ctx.restore()
+    }
+    ctx.restore()
+  }
+  function drawTool(mode, { x, y, size, angle = 0 }) {
+    const sprite = prop(mode)
+    if (!sprite || size < 2) return
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(angle)
+    ctx.drawImage(sprite, -size / 2, -size / 2, size, size)
+    ctx.restore()
   }
   function draw(now) {
     const still = reducedMotion()
+    const live = scrub ? scrub.sample(now, still) : null
     const pose = motion.sample(now, state, still)
     if (pose.meal?.cue && pose.meal.cue !== lastCue) {
       lastCue = pose.meal.cue
       onMealCue?.(pose.meal.sound)
+    }
+    if (pose.groom?.cue && pose.groom.cue !== lastGroomCue) {
+      lastGroomCue = pose.groom.cue
+      onGroomCue?.(pose.groom.sound)
     }
     const outfit = state.sleeping ? { shirt: 'pajamas' } : state.outfit
     ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0)
@@ -243,7 +311,14 @@ export function createPet(canvas, state, { onAction, reducedMotion, onMealCue })
       [649 + pose.chestX * .6, 593 + pose.chestY * .6, 507, 470]))
     leg(-1, pose.leftLeg, pose.leftLift, pose)
     leg(1, pose.rightLeg, pose.rightLift, pose)
-    chest(pose, outfit)
+    chest(pose, outfit, live)
+    if (pose.groom?.mode === 'wash') {
+      drawFoam(pose.groom.bubbles, 'wash')
+      if (pose.groom.tool) drawTool('wash', pose.groom.tool)
+      drawGlints(pose.groom.glints)
+    } else if (live?.mode === 'wash') {
+      drawFoam(live.bubbles, 'wash')
+    }
     if (pose.action === 'toilet') {
       const screen = prop('toilet')
       if (screen) {
@@ -256,10 +331,14 @@ export function createPet(canvas, state, { onAction, reducedMotion, onMealCue })
     const action = pose.action === 'sleep' ? 'rest' : pose.action || 'idle'
     if (canvas.dataset.action !== action) canvas.dataset.action = action
     if (canvas.dataset.face !== pose.face) canvas.dataset.face = pose.face
+    const groomMode = live ? live.mode : ''
+    const groomPct = live ? String(Math.round(live.progress * 100)) : ''
+    if (canvas.dataset.groom !== groomMode) canvas.dataset.groom = groomMode
+    if (canvas.dataset.groomProgress !== groomPct) canvas.dataset.groomProgress = groomPct
   }
   function loop(now) {
     requestAnimationFrame(loop)
-    const idle = voice === 'idle' && canvas.dataset.action === 'idle'
+    const idle = voice === 'idle' && !scrub && canvas.dataset.action === 'idle'
     const delay = idle ? (reducedMotion() ? 65 : 30) : 15
     if (!ready || paused || document.hidden || now - lastDraw < delay) return
     lastDraw = now
@@ -302,6 +381,50 @@ export function createPet(canvas, state, { onAction, reducedMotion, onMealCue })
     animate,
     cancelGesture: gestures.cancel,
     prepareFood(id) { prop('food-' + id) },
+    prepareGroom(mode) { prop(mode) },
+    scrubMove(mode, event) {
+      if (!headFrame) return null
+      const now = performance.now()
+      if (!scrub || scrub.mode !== mode) {
+        motion.animate('', null, now)
+        fx.clear()
+        scrub = createScrub(mode)
+      }
+      const box = canvas.getBoundingClientRect()
+      const pos = point(event, box)
+      let targetPos = pos, onTarget = false
+      if (mode === 'brush') {
+        const pixel = new DOMPoint((event.clientX - box.left) * canvas.width / box.width,
+          (event.clientY - box.top) * canvas.height / box.height)
+        const { x, y } = pixel.matrixTransform(headFrame.inverse())
+        targetPos = { x, y }
+        onTarget = nearBrushZone(x, y)
+      } else {
+        onTarget = nearWashZone(pos, hit(pos)?.part)
+      }
+      const result = scrub.move(targetPos, onTarget, now)
+      motion.groom({
+        mode, onTarget, progress: result.progress,
+        jaw: mode === 'brush' ? (onTarget ? .84 : .42) : 0,
+        look: pos,
+      })
+      if (ready) draw(now)
+      return result
+    },
+    scrubEnd() {
+      if (!scrub) return null
+      const payload = scrub.release(performance.now())
+      scrub = null
+      motion.groom(null)
+      if (ready) draw(performance.now())
+      return { commit: payload.commit, from: payload.from, foam: payload.foam, startProgress: payload.progress }
+    },
+    cancelGroom() {
+      if (!scrub) return
+      scrub = null
+      motion.groom(null)
+      if (ready) draw(performance.now())
+    },
     anticipate(event, size) {
       if (!event) {
         trackingFood = false
@@ -325,10 +448,22 @@ export function createPet(canvas, state, { onAction, reducedMotion, onMealCue })
     },
     setVoice(value) {
       voice = value
-      if (value !== 'idle') { gestures.cancel(); fx.clear() }
+      if (value !== 'idle') {
+        scrub = null
+        motion.groom(null)
+        gestures.cancel()
+        fx.clear()
+      }
       motion.voice(value, performance.now())
     },
     level: motion.level,
-    pause(value) { paused = value; if (value) gestures.cancel() },
+    pause(value) {
+      paused = value
+      if (value) {
+        scrub = null
+        motion.groom(null)
+        gestures.cancel()
+      }
+    },
   }
 }

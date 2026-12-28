@@ -6,6 +6,7 @@ import { createPet } from './pet.js'
 import { mountHud, panelContent } from './hud.js'
 import { icon } from './icons.js'
 import { installFeeding } from './feeding.js'
+import { installGrooming } from './grooming.js'
 import { mountArcade } from './arcade/index.js'
 
 const $ = q => document.querySelector(q)
@@ -21,7 +22,7 @@ try {
 
 const home = $('#home'), panel = $('#panel'), arcade = $('#arcade')
 const update = mountHud($('#hud'), state)
-let view = '', tab = 'shirt', preview = null, voice = 'idle', cleanupGame
+let view = '', tab = 'shirt', preview = null, voice = 'idle', cleanupGame, opener = null
 const display = Object.create(state, {
   outfit: { get: () => preview ? { ...state.outfit, [tab]: preview.id } : state.outfit },
 })
@@ -31,8 +32,13 @@ const pet = createPet($('#pet'), display, {
     audio.play(sound)
     if (sound === 'gulp') particles('heart', 3)
   },
+  onGroomCue(sound) {
+    audio.play(sound)
+    if (sound === 'rinse') particles('bubble', 20)
+  },
 })
 installFeeding(panel, $('#pet'), pet, (id, from) => interact('eat', id, from))
+installGrooming(panel, $('#pet'), pet, (mode, detail) => interact(mode, detail), cue => audio.play(cue))
 function syncOptions() {
   document.body.classList.toggle('reduced', opts.reduced)
   audio.setSound(opts.sound)
@@ -72,19 +78,22 @@ function particles(kind, count = 8) {
     setTimeout(() => spark.remove(), 1400 + i * 65)
   }
 }
-function close() {
+function close(restoreFocus = true) {
+  const trigger = opener
+  opener = null
   panel.close()
   view = ''
   preview = null
   panel.innerHTML = ''
   document.body.classList.remove('tray-open')
+  if (restoreFocus && trigger?.isConnected) trigger.focus({ preventScroll: true })
 }
 function render(keepScroll = true) {
   const scrolled = keepScroll && panel.querySelector('.choices')?.scrollLeft
   const old = panel.querySelector(':focus')?.dataset
   const tray = ['care', 'wardrobe', 'food'].includes(view)
   panel.className = tray ? `tray ${view}` : `card ${view}`
-  panel.innerHTML = panelContent(view, state, opts, tab, preview) + '<div class="notice" role="status" hidden></div>'
+  panel.innerHTML = panelContent(view, state, opts, tab, preview) + '<div class="notice" role="status" aria-live="polite" aria-atomic="true" hidden></div>'
   document.body.classList.toggle('tray-open', tray)
   if (!panel.open) panel.showModal()
   if (scrolled) panel.querySelector('.choices').scrollLeft = scrolled
@@ -98,6 +107,9 @@ function open(name) {
   audio.cancelVoice()
   audio.play('open')
   $('#toast').hidden = true
+  if (!panel.open && document.activeElement instanceof HTMLElement && !panel.contains(document.activeElement)) {
+    opener = document.activeElement
+  }
   preview = null
   tab = 'shirt'
   view = name
@@ -145,9 +157,8 @@ function interact(type, id, from) {
     return
   }
   if (type === 'punch') audio.react(id.part, id.side, id.variation)
-  else audio.play(({ dance: 'laugh', wave: 'pet', brush: 'wash', toilet: 'wash' })[type] ?? type)
+  else if (type !== 'wash' && type !== 'brush') audio.play(({ dance: 'laugh', wave: 'pet', toilet: 'wash' })[type] ?? type)
   if (type === 'dance') particles('star')
-  if (type === 'wash' || type === 'brush') particles('bubble', 23)
   if (type === 'punch') {
     const reply = {
       head: 'Aduh, kepalaku!', hand: 'Aduh! Tos pelan saja, ya.',
@@ -187,7 +198,7 @@ function talk() {
   })
 }
 function play() {
-  close()
+  close(false)
   audio.cancelVoice()
   audio.setMusic(false)
   home.inert = true
