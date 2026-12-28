@@ -92,6 +92,8 @@ export function installGrooming(panel, canvas, pet, complete, playCue) {
   panel.addEventListener('lostpointercapture', cancel)
   panel.addEventListener('close', cancel)
   window.addEventListener('blur', cancel)
+  window.addEventListener('resize', cancel)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) cancel({}) })
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape' && hold && ghost) {
       event.preventDefault()

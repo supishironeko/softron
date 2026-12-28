@@ -78,7 +78,9 @@ if (stars) {
 
 function particles(kind, count = 8) {
   if (opts.reduced) return
+  const host = $('#particles')
   for (let i = 0; i < count; i++) {
+    while (host.childElementCount >= 45) host.firstElementChild?.remove()
     const spark = document.createElement('span')
     const side = Math.random() > .5 ? 1 : -1
     const bubble = kind === 'bubble'
@@ -86,7 +88,7 @@ function particles(kind, count = 8) {
     if (!bubble) spark.innerHTML = icon(kind)
     const r = Math.random()
     spark.style.cssText = `--dx:${side * (40 + r * 105)}%;left:${50 + side * (4 + Math.random() * 20)}%;top:${(bubble ? 60 : 40) + Math.random() * 13}%;width:${3 + Math.random() * 4}%;animation-delay:${i * (bubble ? 59 : 48)}ms`
-    $('#particles').append(spark)
+    host.append(spark)
     setTimeout(() => spark.remove(), 1400 + i * 65)
   }
 }
@@ -130,13 +132,19 @@ function open(name) {
 }
 function photo() {
   const picture = $('#picture'), ctx = picture.getContext('2d')
-  const room = state.sleeping ? $('.moonlight') : $('.room')
+  const moonlight = $('.moonlight')
+  const room = state.sleeping && moonlight.naturalWidth ? moonlight : $('.room')
   const size = picture.width
-  const dim = Math.min(room.naturalWidth, room.naturalHeight)
-  ctx.drawImage(room, (room.naturalWidth - dim) / 2, (room.naturalHeight - dim) * .65, dim, dim, 0, 0, size, size)
+  ctx.fillStyle = state.sleeping ? '#131b4d' : '#27978a'
+  ctx.fillRect(0, 0, size, size)
+  if (room.naturalWidth && room.naturalHeight) {
+    const dim = Math.min(room.naturalWidth, room.naturalHeight)
+    ctx.drawImage(room, (room.naturalWidth - dim) / 2, (room.naturalHeight - dim) * .65, dim, dim, 0, 0, size, size)
+  }
   const petCanvas = $('#pet')
+  const standby = $('.standby')
   if (petCanvas.classList.contains('ready')) ctx.drawImage(petCanvas, 86, -75, 908, 976)
-  else ctx.drawImage($('.standby'), 203, 122, 700, 700)
+  else if (standby?.naturalWidth) ctx.drawImage(standby, 203, 122, 700, 700)
 }
 
 function feedback(result) {

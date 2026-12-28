@@ -65,4 +65,6 @@ export function installFeeding(panel, canvas, pet, feed) {
   panel.addEventListener('lostpointercapture', cancel)
   panel.addEventListener('close', cancel)
   window.addEventListener('blur', cancel)
+  window.addEventListener('resize', cancel)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) cancel({}) })
 }

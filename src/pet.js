@@ -354,8 +354,10 @@ export function createPet(canvas, state, { onAction, reducedMotion, onMealCue, o
   }
   function resize() {
     const width = Math.min(1600, Math.max(480, Math.ceil(canvas.clientWidth * Math.max(devicePixelRatio, 1.4))))
+    const height = Math.round(width * H / W)
+    if (canvas.width === width && canvas.height === height) return
     canvas.width = width
-    canvas.height = Math.round(width * H / W)
+    canvas.height = height
     if (ready) draw(performance.now())
   }
   new ResizeObserver(resize).observe(canvas)
