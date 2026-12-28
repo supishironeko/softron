@@ -54,6 +54,7 @@ export function createBananaCatchGame({ container, audio, onHudUpdate, onRoundEn
     runPhase: 0,
     mood: 'happy',
     moodTimer: 0,
+    invulnTimer: 0,
     scaleX: 1,
     scaleY: 1,
     blinkTimer: 2.4,
@@ -63,6 +64,8 @@ export function createBananaCatchGame({ container, audio, onHudUpdate, onRoundEn
   // Input
   const keys = { left: false, right: false };
   let pointerActive = false;
+  let activePointerId = null;
+  const reducedMotion = () => document.body.classList.contains('reduced');
 
   // Entitas jatuh, partikel, teks melayang
   let items = [];
@@ -127,8 +130,13 @@ export function createBananaCatchGame({ container, audio, onHudUpdate, onRoundEn
     player.tilt = 0;
     player.mood = 'happy';
     player.moodTimer = 0;
+    player.invulnTimer = 0;
     player.scaleX = 1;
     player.scaleY = 1;
+    keys.left = false;
+    keys.right = false;
+    pointerActive = false;
+    activePointerId = null;
     emitHud();
   }
 
@@ -137,6 +145,7 @@ export function createBananaCatchGame({ container, audio, onHudUpdate, onRoundEn
   }
 
   function burstParticles(x, y, color, count = 10) {
+    if (reducedMotion()) return;
     for (let i = 0; i < count; i++) {
       const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
       const speed = 70 + Math.random() * 140;
@@ -151,13 +160,14 @@ export function createBananaCatchGame({ container, audio, onHudUpdate, onRoundEn
         maxLife: 0.7,
       });
     }
+    if (particles.length > 70) particles.splice(0, particles.length - 70);
   }
 
   function spawnItem() {
     const isFever = timeLeft <= 15;
     const progress = 1 - timeLeft / ROUND_DURATION;
     const margin = Math.min(54, width * 0.1);
-    const x = margin + Math.random() * Math.max(40, width - margin * 2);
+    const span = Math.max(40, width - margin * 2);
 
     const roll = Math.random();
     let kind = 'banana';
@@ -167,12 +177,20 @@ export function createBananaCatchGame({ container, audio, onHudUpdate, onRoundEn
       kind = 'golden';
     } else if (roll < (isFever ? 0.4 : 0.28)) {
       kind = 'mango';
-    } else if (roll < (isFever ? 0.64 : 0.55)) {
+    } else if (roll < (isFever ? 0.68 : 0.58)) {
       kind = 'banana';
-    } else if (roll < 0.82) {
+    } else if (roll < 0.84) {
       kind = 'coconut';
     } else {
       kind = 'spiky';
+    }
+
+    // Hindari rintangan jatuh menumpuk tepat di atas buah atau rintangan baru lainnya.
+    let x = margin + Math.random() * span;
+    for (let tries = 0; tries < 5; tries++) {
+      const crowded = items.some((it) => it.y < 95 && Math.abs(it.baseX - x) < 58);
+      if (!crowded) break;
+      x = margin + Math.random() * span;
     }
 
     const baseSpeed = height * (0.35 + progress * 0.24 + (isFever ? 0.08 : 0));
@@ -242,6 +260,9 @@ export function createBananaCatchGame({ container, audio, onHudUpdate, onRoundEn
       player.moodTimer -= dt;
       if (player.moodTimer <= 0) player.mood = 'happy';
     }
+    if (player.invulnTimer > 0) {
+      player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+    }
 
     if (shakeTime > 0) {
       shakeTime = Math.max(0, shakeTime - dt);
@@ -306,13 +327,15 @@ export function createBananaCatchGame({ container, audio, onHudUpdate, onRoundEn
       if (hit) {
         items.splice(i, 1);
         if (it.kind === 'coconut' || it.kind === 'spiky') {
+          if (player.invulnTimer > 0) continue;
           hearts = Math.max(0, hearts - 1);
           combo = 0;
+          player.invulnTimer = 0.75;
           player.mood = 'hurt';
           player.moodTimer = 0.6;
           player.scaleX = 1.18;
           player.scaleY = 0.82;
-          shakeTime = 0.28;
+          shakeTime = reducedMotion() ? 0 : 0.28;
           audio.playHurt();
           burstParticles(it.x, basketY, '#FF6F59', 12);
           addPopup(player.x, playerY - 46, 'Aduh! -1 Hati', '#D94A36');
@@ -596,19 +619,22 @@ export function createBananaCatchGame({ container, audio, onHudUpdate, onRoundEn
       drawItem(it);
     }
 
-    // Softron dengan keranjang
-    drawSoftronCanvas(ctx, {
-      x: player.x,
-      y: playerY,
-      scale: Math.min(1.06, Math.max(0.84, width / 640)),
-      tilt: player.tilt,
-      mood: player.mood,
-      withBasket: true,
-      runPhase: player.runPhase,
-      blink: player.isBlinking,
-      scaleX: player.scaleX,
-      scaleY: player.scaleY,
-    });
+    // Softron dengan keranjang (kedip singkat saat masa kebal pasca benturan)
+    const invulnFlash = player.invulnTimer > 0 && Math.floor(player.invulnTimer * 14) % 2 === 0;
+    if (!invulnFlash) {
+      drawSoftronCanvas(ctx, {
+        x: player.x,
+        y: playerY,
+        scale: Math.min(1.06, Math.max(0.84, width / 640)),
+        tilt: player.tilt,
+        mood: player.mood,
+        withBasket: true,
+        runPhase: player.runPhase,
+        blink: player.isBlinking,
+        scaleX: player.scaleX,
+        scaleY: player.scaleY,
+      });
+    }
 
     // Partikel
     for (const p of particles) {
@@ -663,19 +689,33 @@ export function createBananaCatchGame({ container, audio, onHudUpdate, onRoundEn
   }
 
   function onPointerDown(e) {
+    if (e.isPrimary === false) return;
     audio.unlock();
     pointerActive = true;
+    activePointerId = e.pointerId;
+    canvas.setPointerCapture?.(e.pointerId);
     updatePointer(e);
   }
 
   function onPointerMove(e) {
-    if (pointerActive || e.pointerType === 'mouse') {
+    if (pointerActive && (activePointerId == null || e.pointerId === activePointerId)) {
+      updatePointer(e);
+    } else if (!pointerActive && e.pointerType === 'mouse') {
       updatePointer(e);
     }
   }
 
-  function onPointerUp() {
+  function onPointerUp(e) {
+    if (activePointerId != null && e?.pointerId != null && e.pointerId !== activePointerId) return;
     pointerActive = false;
+    activePointerId = null;
+  }
+
+  function clearInputs() {
+    keys.left = false;
+    keys.right = false;
+    pointerActive = false;
+    activePointerId = null;
   }
 
   function onKeyDown(e) {
@@ -698,6 +738,7 @@ export function createBananaCatchGame({ container, audio, onHudUpdate, onRoundEn
   canvas.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onPointerUp);
   window.addEventListener('pointercancel', onPointerUp);
+  window.addEventListener('blur', clearInputs);
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
 
@@ -743,6 +784,7 @@ export function createBananaCatchGame({ container, audio, onHudUpdate, onRoundEn
       canvas.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
+      window.removeEventListener('blur', clearInputs);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       container.innerHTML = '';

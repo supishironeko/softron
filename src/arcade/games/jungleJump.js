@@ -65,6 +65,7 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
     jumpBuffer: 0,
     invulnTimer: 0,
     spinAngle: 0,
+    tilt: 0.08,
     runPhase: 0,
     scaleX: 1,
     scaleY: 1,
@@ -73,6 +74,7 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
     blinkTimer: 2.2,
     isBlinking: false,
   };
+  const reducedMotion = () => document.body.classList.contains('reduced');
 
   let obstacles = [];
   let collectibles = [];
@@ -139,6 +141,7 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
     runner.jumpBuffer = 0;
     runner.invulnTimer = 0;
     runner.spinAngle = 0;
+    runner.tilt = 0.08;
     runner.scaleX = 1;
     runner.scaleY = 1;
     runner.mood = 'happy';
@@ -152,6 +155,7 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
   }
 
   function spawnDust(x, y, color = '#FFF6DF', count = 7) {
+    if (reducedMotion()) return;
     for (let i = 0; i < count; i++) {
       particles.push({
         x: x + (Math.random() - 0.5) * 14,
@@ -164,6 +168,7 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
         maxLife: 0.6,
       });
     }
+    if (particles.length > 70) particles.splice(0, particles.length - 70);
   }
 
   function triggerJump() {
@@ -207,6 +212,14 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
   }
 
   function spawnObstacleAndFruits() {
+    const startX = width + 60;
+    const minClearance = Math.max(240, speed * 0.58);
+    const rightmost = obstacles.reduce((best, o) => (!best || o.x > best.x ? o : best), null);
+    if (rightmost && startX - rightmost.x < minClearance) {
+      spawnObstacleTimer = 0.22;
+      return;
+    }
+
     const progress = Math.min(1, distance / 9000);
     const roll = Math.random();
     let kind = 'log';
@@ -219,8 +232,11 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
     } else if (distance > 650) {
       kind = 'toucan';
     }
+    // Cegah rintangan cepat (toucan/kepiting) menyalip totem di depan dan menumpuk mustahil.
+    if ((kind === 'toucan' || kind === 'crab') && rightmost && (rightmost.kind === 'totem' || rightmost.kind === 'log') && startX - rightmost.x < minClearance * 1.45) {
+      kind = 'log';
+    }
 
-    const startX = width + 60;
     let obs;
     if (kind === 'log') {
       obs = { kind, x: startX, y: groundY - 22, w: 38, h: 42, passed: false, phase: 0 };
@@ -311,6 +327,8 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
     if (runner.spinAngle > 0) {
       runner.spinAngle = Math.max(0, runner.spinAngle - dt * 16);
     }
+    const targetTilt = runner.y < -4 ? clamp(runner.vy / 1900, -0.32, 0.28) : 0.08;
+    runner.tilt += (targetTilt - runner.tilt) * Math.min(1, dt * 14);
 
     const wasAirborne = runner.y < -1;
     if (!wasAirborne) {
@@ -370,7 +388,7 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
           runner.mood = 'hurt';
           runner.moodTimer = 0.7;
           runner.vy = -290;
-          shakeTime = 0.3;
+          shakeTime = reducedMotion() ? 0 : 0.3;
           audio.playHurt();
           spawnDust(runner.x, playerCenterY, '#FF6F59', 12);
           addPopup(runner.x, playerCenterY - 34, 'Aduh! -1 Hati', '#D94A36');
@@ -674,7 +692,7 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
     const blinkInvuln = runner.invulnTimer > 0 && Math.floor(runner.invulnTimer * 14) % 2 === 0;
     if (!blinkInvuln) {
       const airborne = runner.y < -4;
-      const tilt = airborne ? clamp(runner.vy / 1900, -0.35, 0.3) + runner.spinAngle : 0.08;
+      const tilt = runner.tilt + (reducedMotion() ? 0 : runner.spinAngle);
       drawSoftronCanvas(ctx, {
         x: runner.x,
         y: groundY + runner.y - 16,
@@ -765,9 +783,24 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
     }
   }
 
+  function onJumpBtnClick(e) {
+    if (e.detail === 0) triggerJump();
+  }
+
+  function onDropBtnClick(e) {
+    if (e.detail === 0) triggerFastFall();
+  }
+
+  function clearInputs() {
+    runner.jumpBuffer = 0;
+  }
+
   canvas.addEventListener('pointerdown', onCanvasPointerDown);
   jumpBtn.addEventListener('pointerdown', onJumpBtnDown);
+  jumpBtn.addEventListener('click', onJumpBtnClick);
   dropBtn.addEventListener('pointerdown', onDropBtnDown);
+  dropBtn.addEventListener('click', onDropBtnClick);
+  window.addEventListener('blur', clearInputs);
   window.addEventListener('keydown', onKeyDown);
 
   resize();
@@ -810,7 +843,10 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
       window.removeEventListener('resize', resize);
       canvas.removeEventListener('pointerdown', onCanvasPointerDown);
       jumpBtn.removeEventListener('pointerdown', onJumpBtnDown);
+      jumpBtn.removeEventListener('click', onJumpBtnClick);
       dropBtn.removeEventListener('pointerdown', onDropBtnDown);
+      dropBtn.removeEventListener('click', onDropBtnClick);
+      window.removeEventListener('blur', clearInputs);
       window.removeEventListener('keydown', onKeyDown);
       container.innerHTML = '';
     },
