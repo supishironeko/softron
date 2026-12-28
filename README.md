@@ -8,8 +8,9 @@ Softron adalah monyet kecil yang menirukan suara, suka pisang, dan bisa diajak b
 
 ## Cara bermain
 
-- **Bicara** — Ketuk mikrofon, izinkan akses, lalu ucapkan sesuatu. Berhenti sebentar atau tekan Selesai untuk mendengar Softron menirukannya.
-- **Sentuh** — Usap kepala untuk mengelus, ketuk perut untuk menyapa, atau ketuk dua kali untuk reaksi pukulan kartun. Usap ke atas atau ketuk kaki untuk melompat. Ketuk ekor untuk joget.
+- **Bicara** — Ketuk mikrofon, izinkan akses, lalu ucapkan sesuatu. Berhenti sebentar atau tekan Selesai. Softron menirukan suaramu dengan gerak bibir yang mengikuti keras-lembutnya suara. Tekan Batal untuk membatalkan permintaan izin atau × untuk membatalkan rekaman.
+- **Sapa Softron** — Ketuk tangan kiri atau kanan untuk melambai. Tahan atau usap kepalanya untuk mengelus. Ketuk perut untuk menggelitik, kaki untuk melompat, atau ekor untuk joget. Usap ke atas untuk melompat.
+- **Ketuk dua kali** — Coba ketuk dua kali di bagian tubuh yang sama. Softron bisa mengernyit sambil menarik kepalanya, memeriksa tangannya, mengangkat sebelah kaki, membungkuk, atau menengok ekornya. Reaksi ini mengurangi kesenangan. Elus Softron untuk menghiburnya.
 - **Makan** — Ketuk makanan atau seret ke mulutnya. Pisang selalu gratis. Saat kenyang, Softron menolak makanan tanpa mengambil koin.
 - **Rawat** — Ajak mandi, sikat gigi, ke toilet, atau joget. Pilih Tidur untuk berganti piyama dan memulihkan energi.
 - **Baju** — Coba kaus, topi, dan kacamata. Koin dipotong setelah kamu menekan Beli & pakai.

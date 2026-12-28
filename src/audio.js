@@ -1,10 +1,6 @@
 // Each note is [start Hz, end Hz, duration, delay, gain, waveform].
 const effects = {
   tap: [[570, 780, .065, 0, .065]],
-  pet: [[440, 645, .16, 0, .07], [660, 850, .22, .12, .06]],
-  poke: [[480, 165, .13, 0, .11], [820, 350, .075, 0, .04]],
-  punch: [[180, 45, .17, 0, .14, 'triangle'], [325, 80, .09, 0, .07]],
-  jump: [[245, 950, .23, 0, .085, 'triangle'], [490, 1900, .19, .02, .028]],
   laugh: [[520, 880, .1, 0, .085], [620, 970, .12, .13, .085], [740, 540, .14, .29, .08]],
   eat: [[230, 90, .11, 0, .12, 'triangle'], [390, 190, .08, .12, .08, 'triangle'], [240, 480, .18, .21, .07]],
   wash: [[340, 560, .11, 0, .065], [470, 810, .13, .08, .07], [650, 1120, .14, .23, .06], [500, 830, .11, .36, .055]],
@@ -17,6 +13,64 @@ const effects = {
   open: [[350, 560, .13, 0, .065], [560, 700, .13, .065, .045]],
   close: [[600, 330, .15, 0, .06]],
   error: [[300, 230, .13, 0, .075, 'triangle'], [245, 165, .18, .14, .075, 'triangle']],
+}
+
+// A soft contact, a brush of fur, then one or two voiced syllables.
+// Each syllable is [delay, duration, start Hz, middle Hz, end Hz, volume].
+const reactions = {
+  head:  { tap: 205, brush: .075, calls: [[.038, .19, 240, 425, 312, .078]] },
+  hand:  { tap: 260, brush: .11, calls: [[.04, .089, 305, 362, 257, .061], [.145, .115, 277, 350, 300, .051]] },
+  foot:  { tap: 128, brush: .075, calls: [[.068, .145, 310, 231, 160, .073]] },
+  belly: { tap: 158, brush: .048, calls: [[.035, .11, 260, 180, 205, .082], [.16, .128, 192, 296, 244, .059]] },
+  tail:  { tap: 0, brush: .2, calls: [[.108, .207, 228, 315, 424, .059]] },
+  pet:   { tap: 0, brush: .19, calls: [[.068, .288, 193, 251, 185, .055]] },
+  poke:  { tap: 245, brush: .065, calls: [[.035, .13, 235, 362, 329, .069]] },
+  jump:  { tap: 135, brush: .145, calls: [[.055, .218, 204, 414, 368, .069], [.291, .092, 335, 380, 268, .048]] },
+}
+
+function synthesize(ctx, { tap, brush, calls }, side, variation) {
+  const rate = 22050
+  const pitch = .91 + .18 * variation
+  const speed = 1.065 - .13 * variation
+  const [last, length] = calls.at(-1)
+  const buffer = ctx.createBuffer(2, Math.ceil((last + length) * rate / speed), rate)
+  const left = buffer.getChannelData(0)
+  const right = buffer.getChannelData(1)
+  const turn = 2 * Math.PI
+  const dt = speed / rate
+
+  // Short low-passed noise with a rounded envelope and a muted, falling tap.
+  let noise = 0, filtered = 0, phase = 0
+  for (let i = 0; i * dt < brush; i++) {
+    const t = i * dt
+    noise += .34 * (Math.random() * 2 - 1 - noise)
+    filtered += .25 * (noise - filtered)
+    left[i] = filtered * .129 * Math.sin(Math.PI * t / brush)
+    if (tap) {
+      phase += turn * tap * pitch * (.39 + .84 * Math.exp(-38 * t)) / rate
+      left[i] += .106 * Math.sin(phase) * Math.sin(Math.PI * Math.min(.5, t * 65)) * Math.exp(-5 * t / brush)
+    }
+  }
+
+  // Glide through each vowel. The upper harmonics open up at its crest.
+  for (const [delay, duration, from, middle, to, volume] of calls) {
+    let angle = 0
+    for (let i = Math.ceil(delay / dt); i * dt < delay + duration; i++) {
+      const t = (i * dt - delay) / duration
+      const mouth = Math.sin(Math.PI * t)
+      const hz = from + (to - from) * t + (middle - (from + to) / 2) * mouth
+      const wobble = 1 + .018 * Math.sin(turn * 12 * i * dt)
+      angle += turn * hz * pitch * wobble / rate
+      const vowel = Math.sin(angle) + .34 * mouth * Math.sin(2 * angle) + .125 * Math.sin(3 * angle)
+      left[i] += volume * mouth * vowel
+    }
+  }
+  const pan = side === -1 ? -.17 : side === 1 ? .17 : 0
+  for (let i = 0; i < left.length; i++) {
+    right[i] = left[i] * (1 + pan)
+    left[i] *= 1 - pan
+  }
+  return buffer
 }
 
 // Eight bars of gently syncopated marimba. Zero is a rest.
@@ -53,22 +107,30 @@ function rms(samples) {
   return Math.sqrt(energy / samples.length)
 }
 
-// Leave room for consonants at both ends, skipping the wait before/after speech.
-function speechRange(buffer) {
+// Analyze 20 ms frames once. The level envelope stays in memory only for playback.
+const speechFloor = .008
+function analyzeSpeech(buffer) {
   const pcm = buffer.getChannelData(0)
   const rate = buffer.sampleRate
   const end = Math.min(pcm.length, rate * maxSeconds)
   const window = Math.round(rate * .02)
+  const levels = []
   let first, last
   for (let pos = 0; pos < end; pos += window) {
-    if (rms(pcm.subarray(pos, Math.min(pos + window, end))) < .008) continue
+    const level = rms(pcm.subarray(pos, Math.min(pos + window, end)))
+    levels.push(level)
+    if (level < speechFloor) continue
     first ??= pos
     last = pos + window
   }
   if (first == null) return null
+  // A quiet voice should still animate, but a single loud pop shouldn't set
+  // the scale for the whole clip. Leave room for consonants at both ends.
+  const voiced = levels.filter(n => n >= speechFloor).sort((a, b) => a - b)
+  const reference = Math.max(.018, voiced[Math.floor((voiced.length - 1) * .9)] * 1.15)
   const from = Math.max(0, first / rate - .12)
   const until = Math.min(end / rate, last / rate + .16)
-  return [from, until - from]
+  return { from, duration: until - from, levels, step: window / rate, reference }
 }
 
 function microphoneMessage(error) {
@@ -89,6 +151,8 @@ function microphoneMessage(error) {
 
 export function createAudio() {
   let ctx, fxBus, musicBus, musicTimer, voice
+  let lastReaction = -Infinity
+  const activeReactions = new Set()
   let sound = true
   let music = false
   let disposed = false
@@ -147,11 +211,47 @@ export function createAudio() {
         return
       }
     }
-    if (ctx.state !== 'running') ctx.resume().catch(() => {})
+    if (ctx.state !== 'running') return ctx.resume?.().catch(() => {})
+  }
+
+  const canPlay = () => sound && !voice && !disposed && !page?.hidden
+
+  function stopReactions() {
+    lastReaction = -Infinity
+    for (const source of activeReactions) {
+      source.onended = null
+      source.stop()
+      source.disconnect()
+    }
+    activeReactions.clear()
+  }
+
+  async function react(part, side, variation = Math.random()) {
+    if (!canPlay() || !Object.hasOwn(reactions, part)) return
+    const now = performance.now()
+    if (now - lastReaction < 145) return
+    const resumed = unlock()
+    if (!ctx?.createBuffer || !ctx.createBufferSource) return
+    lastReaction = now
+    // Discard stale taps instead of replaying a burst when audio resumes.
+    if (resumed) await resumed
+    if (!canPlay() || ctx?.state !== 'running' || lastReaction !== now || performance.now() - now > 200) return
+    const amount = Number.isFinite(variation) ? Math.min(1, Math.max(0, variation)) : .5
+    const source = ctx.createBufferSource()
+    source.buffer = synthesize(ctx, reactions[part], side, amount)
+    source.connect(fxBus)
+    source.onended = () => {
+      activeReactions.delete(source)
+      source.disconnect()
+    }
+    source.start()
+    activeReactions.add(source)
   }
 
   function play(name) {
-    if (!sound || voice || disposed || page?.hidden || !Object.hasOwn(effects, name)) return
+    if (name === 'punch') return react('belly')
+    if (Object.hasOwn(reactions, name)) return react(name)
+    if (!canPlay() || !Object.hasOwn(effects, name)) return
     unlock()
     if (ctx) for (const note of effects[name]) tone(fxBus, ctx.currentTime, ...note)
   }
@@ -161,6 +261,8 @@ export function createAudio() {
     clearInterval(session.meter)
     session.input?.disconnect()
     session.input = null
+    session.analyser?.disconnect()
+    session.analyser = null
     for (const track of session.stream?.getTracks() ?? []) track.stop()
     session.stream = null
   }
@@ -171,40 +273,69 @@ export function createAudio() {
     const rec = session.recorder
     if (rec) {
       rec.ondataavailable = rec.onstop = rec.onerror = null
-      if (rec.state !== 'inactive') rec.stop()
+      // A device disappearing during a stop can make the native recorder throw.
+      // Always continue to release the stream in that case.
+      if (rec.state !== 'inactive') {
+        try { rec.stop() } catch { /* already interrupted */ }
+      }
     }
     releaseMic(session)
     if (session.source) {
       session.source.onended = null
-      session.source.stop()
+      try { session.source.stop() } catch { /* playback failed before it started */ }
       session.source.disconnect()
     }
-    session.analyser?.disconnect()
     mix()
     session.onLevel?.(0)
     session.onState?.('idle')
     if (error) session.onError?.(error)
   }
 
-  function meter(session) {
+  function meterInput(session) {
     const samples = new Float32Array(session.analyser.fftSize)
     let spoken = false
-    let loudFrames = 0
+    let voicedFrames = 0
     let lastSound = performance.now()
     session.meter = setInterval(() => {
+      if (session !== voice || !session.recording) return
       session.analyser.getFloatTimeDomainData(samples)
       const intensity = rms(samples)
-      session.onLevel?.(Math.min(1, Math.sqrt(intensity * 6)))
-      if (!session.recording) return
+      const signal = Math.max(0, intensity - speechFloor)
+      session.onLevel?.(Math.sqrt(signal / (signal + .07)))
       const now = performance.now()
-      if (intensity > (spoken ? .012 : .021)) {
+      if (intensity > (spoken ? speechFloor : .01)) {
         lastSound = now
-        if (++loudFrames >= 3) spoken = true
+        // A sustained soft voice can end the recording too. Require more
+        // evidence near the noise floor to avoid stopping on a brief rustle.
+        voicedFrames += intensity > .021 ? 2 : 1
+        if (voicedFrames >= 6) spoken = true
       } else {
-        loudFrames = 0
+        voicedFrames = 0
         if (spoken && now - lastSound >= 950) stopVoice()
       }
     }, 32)
+  }
+
+  function meterOutput(session, clip, start) {
+    if (!session.onLevel) return
+    let previous = start, level = 0
+    session.meter = setInterval(() => {
+      if (session !== voice) return
+      // Follow actual audio playout, including pitch speed and delayed frames.
+      const time = ctx.getOutputTimestamp?.().contextTime ?? ctx.currentTime
+      if (time <= previous) return
+      const pos = (clip.from + (time - start) * session.source.playbackRate.value) / clip.step - .5
+      const index = Math.floor(pos)
+      const mix = pos - index
+      const rmsNow = (1 - mix) * (clip.levels[index] ?? 0) + mix * (clip.levels[index + 1] ?? 0)
+      const normalized = Math.max(0, rmsNow - speechFloor) / (clip.reference - speechFloor)
+      const target = Math.sqrt(Math.min(1, normalized))
+      // Open briskly on each syllable and let the jaw settle during pauses.
+      const tau = target > level ? .014 : .036
+      level += (target - level) * (1 - Math.exp(-(time - previous) / tau))
+      previous = time
+      session.onLevel(level < .015 ? 0 : level)
+    }, 20)
   }
 
   async function repeat(session, chunks) {
@@ -216,8 +347,8 @@ export function createAudio() {
       if (voice !== session) return
       const buffer = await ctx.decodeAudioData(data)
       if (voice !== session) return
-      const range = speechRange(buffer)
-      if (!range) return finish(session, silenceMessage)
+      const clip = analyzeSpeech(buffer)
+      if (!clip) return finish(session, silenceMessage)
       if (ctx.state !== 'running') {
         ctx.resume().catch(() => {})
         await new Promise(resolve => setTimeout(resolve, 200))
@@ -228,10 +359,11 @@ export function createAudio() {
       source.buffer = buffer
       source.playbackRate.value = 1.33
       // Only the decoded clip reaches the speakers. The live mic is disconnected.
-      source.connect(session.analyser).connect(ctx.destination)
+      source.connect(ctx.destination)
       source.onended = () => finish(session)
-      source.start(0, ...range)
-      meter(session)
+      const start = ctx.currentTime
+      source.start(start, clip.from, clip.duration)
+      meterOutput(session, clip, start)
       session.onState?.('playing')
     } catch {
       finish(session, 'Rekamannya belum bisa diputar. Coba bicara lagi, ya!')
@@ -241,6 +373,7 @@ export function createAudio() {
   async function startVoice(callbacks = {}) {
     if (disposed) return
     finish(voice)
+    stopReactions()
     const session = voice = { ...callbacks }
     session.onState?.('requesting')
     if (globalThis.isSecureContext === false) return finish(session, 'Buka Softron lewat HTTPS agar mikrofon bisa dipakai.')
@@ -271,7 +404,7 @@ export function createAudio() {
       rec.start()
       session.recording = true
       session.deadline = setTimeout(stopVoice, 1000 * maxSeconds)
-      meter(session)
+      meterInput(session)
       session.onState?.('recording')
     } catch (error) {
       finish(session, microphoneMessage(error))
@@ -281,26 +414,34 @@ export function createAudio() {
   function stopVoice() {
     if (!voice?.recording) return
     voice.recording = false
-    if (voice.recorder.state !== 'inactive') voice.recorder.stop()
+    try {
+      if (voice.recorder.state !== 'inactive') voice.recorder.stop()
+    } catch {
+      return finish(voice, 'Rekaman terhenti. Coba nyalakan mikrofon lagi.')
+    }
     releaseMic(voice)
     voice.onLevel?.(0)
   }
 
   function onVisibility() {
-    if (page.hidden) finish(voice)
+    if (page.hidden) {
+      stopReactions()
+      finish(voice)
+    }
     else if (music) unlock()
     mix()
   }
   page?.addEventListener('visibilitychange', onVisibility)
 
   return {
-    unlock, play, startVoice, stopVoice,
+    unlock, play, react, startVoice, stopVoice,
     cancelVoice: () => finish(voice),
-    setSound(enabled) { sound = !!enabled; mix() },
+    setSound(enabled) { sound = !!enabled; if (!sound) stopReactions(); mix() },
     setMusic(enabled) { music = !!enabled; if (music) unlock(); mix() },
     dispose() {
       disposed = true
       music = false
+      stopReactions()
       finish(voice)
       clearInterval(musicTimer)
       page?.removeEventListener('visibilitychange', onVisibility)

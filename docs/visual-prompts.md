@@ -83,3 +83,30 @@ MIDDLE THIRD: Dynamic 3/4 side view of the same cute baby monkey doing a fantast
 BOTTOM THIRD: Monkey against a rich lilac to blue background with glistening stars playing a game of fruit memory cards, bright eyes, holding up two separate cream rounded rectangular playing cards both with the same cute red strawberry picture on them, one in each paw. Fruit icons, a few extra face down cards scattered around.
 Keep each character face safely inside the middle of its panel. Each third exactly equal in height. No characters other than one appearance of this mascot per panel.
 ```
+
+## [reactions.webp](../public/reactions.webp)
+
+Referensi [faces.webp](../public/faces.webp)
+
+```text
+Use case: precise-object-edit. Animation sprite sheet for Softron, our original 3D pet. The input is the exact 2x2 head sprite sheet. Keep all four heads COMPLETELY STILL. Preserve both ears, position, age, tuft, fuzzy cinnamon fur, face size, glowing amber brown eyes, rosy cheeks, freckles, light and lens. Keep exactly the current 2 columns and 2 rows, four entire heads on TRANSPARENT BACKGROUND in four equal cells with clear gutters. Keep forward-facing camera. Change ONLY facial expression. Act with the eyebrows, eyelids and mouth in an appealing subtle cartoon way. These four reactions are different frames for a moment of startled surprise while playing.
+TOP LEFT: wince reflex. Both eyes squeezed tightly shut in an inward-pinched expression, eyebrows lowered and knitted together. A small worried gritted mouth showing just two little upper teeth. No smile.
+TOP RIGHT: concerned, startled recovery. Wide expressive big glossy amber eyes looking straight at the viewer, inner ends of eyebrows lifted and slightly drawn together, mouth parted with a very small tentative frown.
+BOTTOM LEFT: asymmetric puzzled one-eye squint. Left eye tightly closed and the other half-open, one eyebrow arched, crooked small sideways mouth.
+BOTTOM RIGHT: adorably indignant pout. A slightly puffed out cheek on each side, mouth pursed in a closed small frown, brows slant down toward nose, eyes open looking forward.
+Subtle cute film acting. No crying, no injury, no accessories, no tears, no extra objects or symbols. Do not change hair or head angle, do not introduce lines or labels. Preserve the alpha around and in between heads. No neck, body, props, words or text. Full isolated heads, no clipping, head geometry and registration exactly as reference.
+```
+
+## [visemes.webp](../public/visemes.webp)
+
+Referensi [faces.webp](../public/faces.webp)
+
+```text
+Use case: precise-object-edit. Create an animation sprite sheet from this 2x2 transparent original monkey mascot head sprite sheet. Keep all 4 head positions, hair tuft, ears, forehead, fur, scale, forward-facing head orientation, bright amber eyes, freckles, little peach nose, lighting, identity and spacing unchanged. Camera is fixed. Four cleanly separated isolated heads on genuine transparency. Only adjust expressions.
+The animator needs four closely matched expressions for talking, looking around and blinking.
+Top left: A half-blink midway through closing eyelids, both upper lids halfway down revealing bottom halves of his shiny brown irises, friendly excited open big grin with pink tongue and two baby teeth as in the top right source.
+Top right: The same wide open eyes as bottom left source, with a small parted friendly talking mouth showing upper teeth (about one quarter open, only a little space between lips).
+Bottom left: Eyes looking downwards at a toy below him, both irises rolled clearly down, raising both brows slightly. Mouth a small curious 'oo' like a whistle. Entire face pointing forward.
+Bottom right: He looks loyally to the far LEFT of the IMAGE with both irises, camera stays fixed, head stays perfectly facing forward. Eyebrows slightly lifted, his mouth just a little open with a hesitant expression.
+Entire heads fully in frame. Keep exact matching asset high quality 3D animated family movie render. No bodies, text, props, accessories, borders, other characters or labels. Keep exact source grid composition and preserve transparency.
+```

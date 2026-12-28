@@ -124,7 +124,8 @@ export function panelContent(view, state, options, tab, preview) {
           ${go('help','Cara bermain')}`
       case 'help':
         return `<ul class="instructions">
-          <li><b>Elus</b> dengan mengusap kepala Softron. Ketuk perutnya untuk menyapa, atau ketuk dua kali untuk pukulan kartun.</li>
+          <li><b>Elus</b> kepala Softron atau tahan sebentar. Ketuk salah satu tangan agar dia melambai dengan tangan itu.</li>
+          <li><b>Ketuk dua kali</b> di tempat yang sama untuk pukulan kartun. Kepala, perut, tangan, kaki, dan ekornya punya reaksi berbeda.</li>
           <li><b>Lompat</b> dengan menggeser ke atas atau mengetuk kakinya. Ketuk ekornya untuk joget.</li>
           <li><b>Bicara</b> dengan mengetuk mikrofon. Setelah hening atau paling lama 7 detik, Softron menirukan suaramu. Rekaman hanya diproses di perangkat ini, lalu dibuang.</li>
           <li><b>Rawat</b> Softron dengan makanan, mandi, sikat gigi, dan tidur. Ketuk bintang untuk melihat kondisinya.</li>

@@ -65,6 +65,46 @@ test('membatalkan rekaman melepas mikrofon tanpa memutar ulang', async ({ page }
   expect(await page.evaluate(() => window.voiceProbe.playbacks)).toEqual([])
 })
 
+test('membatalkan permintaan izin menghentikan track yang datang terlambat', async ({ page }) => {
+  await page.evaluate(() => {
+    // Hold the browser's real synthetic stream at the permission boundary.
+    const request = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+    const pending = new Promise(resolve => { window.grantLateMic = resolve })
+    navigator.mediaDevices.getUserMedia = async options => {
+      const stream = await request(options)
+      await pending
+      return stream
+    }
+    window.voiceProbe.recordings = 0
+    const start = MediaRecorder.prototype.start
+    MediaRecorder.prototype.start = function (...args) {
+      window.voiceProbe.recordings++
+      return start.apply(this, args)
+    }
+  })
+  const tracks = () => page.evaluate(() => window.voiceProbe.tracks.map(track => track.readyState))
+  await talk(page).click()
+  await expect(voice(page, 'requesting')).toBeVisible()
+  await expect(talk(page)).toContainText('Batal')
+  await expect.poll(tracks).toEqual(['live'])
+  await talk(page).click()
+  await expect(voice(page, 'idle')).toBeVisible()
+  await page.evaluate(() => window.grantLateMic())
+  await expect.poll(tracks).toEqual(['ended'])
+  expect(await page.evaluate(() => window.voiceProbe.recordings)).toBe(0)
+  expect(await page.evaluate(() => window.voiceProbe.playbacks)).toEqual([])
+  await expect(page.locator('#toast')).toBeHidden()
+})
+
+test('tanpa dukungan MediaRecorder tidak membuka mikrofon dan permainan tetap aktif', async ({ page }) => {
+  await page.evaluate(() => Object.defineProperty(window, 'MediaRecorder', { value: undefined }))
+  await talk(page).click()
+  await expect(page.locator('#toast')).toContainText('belum mendukung perekaman')
+  expect(await page.evaluate(() => window.voiceProbe.requests)).toBe(0)
+  await page.locator('button[data-action="food"]').first().click()
+  await expect(page.locator('[data-eat="banana"]')).toBeVisible()
+})
+
 test.describe('Izin mikrofon ditolak', () => {
   test.use({ permissions: [] })
 

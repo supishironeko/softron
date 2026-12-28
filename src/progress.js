@@ -35,6 +35,7 @@ const missions = [
 const actions = {
   pet: { fun: 5, xp: 3, message: 'Hehe, geli!' },
   poke: { fun: 1, message: 'Cilukba!' },
+  wave: { fun: 2, message: 'Hai juga!' },
   punch: { fun: -5, message: 'Aduh! Elus saja, ya.' },
   jump: { fun: 6, energy: -2, xp: 2, message: 'Hup! Tinggi sekali!' },
   talk: { fun: 8, xp: 4, message: 'Aku bisa menirukanmu!' },

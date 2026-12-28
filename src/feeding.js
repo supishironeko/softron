@@ -25,8 +25,8 @@ export function installFeeding(panel, canvas, pet, feed) {
       ghost.className = 'drag-snack'
       ghost.innerHTML = fruit(hold.id)
       panel.appendChild(ghost)
-      pet.anticipate(true)
     }
+    pet.anticipate(event)
     ghost.style.left = event.clientX + 'px'
     ghost.style.top = event.clientY + 'px'
   })

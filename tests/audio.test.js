@@ -16,22 +16,29 @@ function setup(t) {
 
   const node = () => ({
     connect: target => target,
-    disconnect() {},
+    disconnect() { this.disconnected = true },
     gain: { setTargetAtTime() {} },
     getFloatTimeDomainData: data => data.fill(fake.signal),
   })
   class Context {
+    constructor() { fake.context = this }
     state = 'running'
+    currentTime = 0
     createGain = node
     createMediaStreamSource = node
     createAnalyser = node
     decodeAudioData = async () => ({ sampleRate: 1000, getChannelData: () => pcm })
+    createBuffer(count, length, sampleRate) {
+      const channels = Array.from({ length: count }, () => new Float32Array(length))
+      return { sampleRate, duration: length / sampleRate, getChannelData: i => channels[i] }
+    }
     createBufferSource() {
-      return { ...node(), playbackRate: {}, start(...args) { clips.push({ args, source: this }) }, stop() {} }
+      return { ...node(), playbackRate: {}, start(...args) { clips.push({ args, source: this }) }, stop() { this.stopped = true } }
     }
     async close() { this.state = 'closed' }
   }
   class Recorder {
+    constructor() { fake.recorder = this }
     start() { this.state = 'recording' }
     stop() {
       this.state = 'inactive'
@@ -65,6 +72,110 @@ function setup(t) {
 
 const settle = () => new Promise(resolve => setImmediate(resolve))
 
+test('body reactions have distinct, bounded waveforms with a mild stereo bias', async t => {
+  const { audio, fake, clips } = setup(t)
+  const durations = new Set()
+  const parts = ['head', 'hand', 'foot', 'belly', 'tail']
+  for (const part of parts) {
+    for (const side of [-1, 1]) {
+      fake.now += 250
+      await audio.react(part, side, .5)
+      const { buffer } = clips.at(-1).source
+      durations.add(buffer.duration)
+      assert.ok(buffer.duration > .15 && buffer.duration < .45)
+      const peak = [0, 1].map(index => {
+        const data = buffer.getChannelData(index)
+        assert.ok(data.every(Number.isFinite))
+        assert.ok(Math.abs(data[0]) < .001 && Math.abs(data.at(-1)) < .001)
+        return data.reduce((max, x) => Math.max(max, Math.abs(x)), 0)
+      })
+      assert.ok(peak.every(value => value > .02 && value < .35))
+      assert.equal(Math.sign(peak[1] - peak[0]), side)
+    }
+  }
+  assert.equal(durations.size, parts.length)
+  assert.equal(clips.length, 2 * parts.length)
+})
+
+test('rapid taps are throttled across parts, and variation is bounded', async t => {
+  const { audio, fake, clips } = setup(t)
+  await audio.react('head', 1, -20)
+  for (let i = 0; i < 25; i++) await audio.react('hand', -1, .4)
+  assert.equal(clips.length, 1)
+  fake.now += 160
+  await audio.react('head', 1, 20)
+  const durations = clips.map(clip => clip.source.buffer.duration)
+  assert.equal(clips.length, 2)
+  assert.ok(durations[0] > .2 && durations[0] < durations[1] && durations[1] < .26)
+})
+
+test('reactions respect sound preferences, hidden tabs and the entire voice session', async t => {
+  const { audio, page, start, clips } = setup(t)
+  audio.setSound(false)
+  await audio.react('belly')
+  audio.setSound(true)
+  page.hidden = true
+  await audio.react('tail')
+  assert.equal(clips.length, 0)
+  page.hidden = false
+  const pending = start()
+  await audio.react('head')
+  await pending
+  await audio.react('hand')
+  assert.equal(clips.length, 0)
+  audio.stopVoice()
+  await settle()
+  await audio.react('foot')
+  assert.equal(clips.length, 1)
+  clips[0].source.onended()
+  await audio.react('head')
+  assert.equal(clips.length, 2)
+})
+
+test('a suspended context can resume without playing stale reactions', async t => {
+  const { audio, fake, clips } = setup(t)
+  audio.unlock()
+  fake.context.state = 'suspended'
+  const resume = Promise.withResolvers()
+  fake.context.resume = () => resume.promise
+  const pending = audio.react('foot')
+  fake.now += 500
+  fake.context.state = 'running'
+  resume.resolve()
+  await pending
+  assert.equal(clips.length, 0)
+  fake.context.state = 'suspended'
+  fake.context.resume = async () => { fake.context.state = 'running' }
+  await audio.react('tail')
+  assert.equal(clips.length, 1)
+})
+
+test('a live reaction cannot bleed into recording or restart after unmuting', async t => {
+  const { audio, clips, start, page } = setup(t)
+  await audio.react('hand', -1)
+  await start()
+  assert.equal(clips[0].source.stopped, true)
+  assert.equal(clips[0].source.disconnected, true)
+  audio.cancelVoice()
+  await audio.react('foot', 1)
+  audio.setSound(false)
+  audio.setSound(true)
+  assert.equal(clips[1].source.stopped, true)
+  await audio.react('tail')
+  page.hidden = true
+  page.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(clips[2].source.disconnected, true)
+})
+
+test('unknown parts and unavailable Web Audio are safe', async t => {
+  const { audio, fake, clips } = setup(t)
+  await audio.react('unknown')
+  assert.equal(fake.context, undefined)
+  delete globalThis.AudioContext
+  await audio.react('head')
+  assert.equal(clips.length, 0)
+})
+
 test('stops live microphone before repeating trimmed speech at a higher pitch', async t => {
   const { start, audio, fake, states, clips, track, levels } = setup(t)
   await start()
@@ -93,6 +204,110 @@ test('silence after speaking stops the recording automatically', async t => {
   fake.tick()
   await settle()
   assert.equal(states.at(-1), 'playing')
+})
+
+test('sustained quiet speech can trigger auto-stop without mistaking a rustle for a phrase', async t => {
+  const { start, fake, states, track } = setup(t)
+  await start()
+  const samples = (rms, frames) => {
+    fake.signal = rms
+    for (let i = 0; i < frames; i++) {
+      fake.now += 32
+      fake.tick()
+    }
+  }
+  samples(.012, 2)
+  samples(.004, 31)
+  assert.equal(track.stopped, false)
+  samples(.012, 8)
+  samples(.004, 31)
+  assert.equal(track.stopped, true)
+  await settle()
+  assert.equal(states.at(-1), 'playing')
+})
+
+test('input meter ignores the noise floor and preserves loudness differences', async t => {
+  const { start, fake, levels } = setup(t)
+  await start()
+  for (const rms of [.005, .012, .18, .4]) {
+    fake.signal = rms
+    fake.tick()
+  }
+  assert.equal(levels[0], 0)
+  assert.ok(levels[1] > 0 && levels[1] < levels[2])
+  assert.ok(levels[2] < levels[3] && levels[3] < 1)
+})
+
+test('playback lips follow quiet and loud syllables at the actual output time', async t => {
+  const { start, audio, fake, pcm, clips, levels } = setup(t)
+  pcm.fill(.005)
+  pcm.fill(.016, 1000, 1400)
+  pcm.fill(.18, 1800, 2060)
+  pcm.fill(.4, 2060, 2300)
+  await start()
+  fake.context.currentTime = 50
+  audio.stopVoice()
+  await settle()
+  const { args: [at, offset], source } = clips[0]
+  const setPosition = seconds => {
+    const contextTime = at + (seconds - offset) / source.playbackRate.value
+    fake.context.getOutputTimestamp = () => ({ contextTime })
+    fake.context.currentTime = contextTime + .3
+    fake.tick()
+    return levels.at(-1)
+  }
+  assert.equal(setPosition(.93), 0)
+  const quiet = setPosition(1.18)
+  assert.ok(quiet > .1 && quiet < .4)
+  assert.equal(setPosition(1.67), 0)
+  const loud = setPosition(1.93)
+  assert.ok(loud > quiet && loud < .9)
+  assert.ok(setPosition(2.15) > loud)
+  const release = setPosition(2.32)
+  assert.ok(release > 0 && release < loud)
+  audio.cancelVoice()
+  assert.equal(source.stopped, true)
+  assert.equal(source.disconnected, true)
+  assert.equal(source.onended, null)
+  assert.equal(setPosition(2.33), 0)
+})
+
+test('quiet speech still opens the mouth and a single noise spike does not set the scale', async t => {
+  const { start, audio, fake, pcm, levels } = setup(t)
+  pcm.fill(.012, 1000, 2000)
+  pcm.fill(.98, 1600, 1620)
+  await start()
+  audio.stopVoice()
+  await settle()
+  fake.context.currentTime = .3
+  fake.tick()
+  assert.ok(levels.at(-1) > .5 && levels.at(-1) < .8)
+})
+
+test('a recorder that throws while stopping still releases the microphone', async t => {
+  const { start, audio, fake, states, errors, track, clips } = setup(t)
+  await start()
+  fake.recorder.stop = () => { throw new DOMException('interrupted', 'InvalidStateError') }
+  audio.stopVoice()
+  assert.equal(track.stopped, true)
+  assert.equal(states.at(-1), 'idle')
+  assert.match(errors[0], /terhenti/)
+  assert.equal(clips.length, 0)
+})
+
+test('cancelling during decoding discards the late result and leaves playback idle', async t => {
+  const { start, audio, fake, states, track, clips } = setup(t)
+  await start()
+  const decoding = Promise.withResolvers()
+  fake.context.decodeAudioData = () => decoding.promise
+  audio.stopVoice()
+  await settle()
+  audio.cancelVoice()
+  decoding.resolve(null)
+  await settle()
+  assert.equal(track.stopped, true)
+  assert.deepEqual(states, ['requesting', 'recording', 'idle'])
+  assert.equal(clips.length, 0)
 })
 
 test('seven-second limit handles entirely silent clips without playback', async t => {

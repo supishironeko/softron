@@ -88,6 +88,7 @@ function render(keepScroll = true) {
   }
 }
 function open(name) {
+  pet.cancelGesture()
   audio.cancelVoice()
   audio.play('open')
   $('#toast').hidden = true
@@ -119,17 +120,25 @@ function feedback(result) {
 }
 function interact(type, id) {
   if (state.sleeping) type = 'wake'
+  if (type === 'sleep') pet.cancelGesture()
   audio.cancelVoice()
   const result = progress.act(type, id)
   if (!feedback(result)) return
   if (view) close()
   pet.animate(type, id)
-  audio.play(({ dance: 'laugh', brush: 'wash', toilet: 'wash' })[type] ?? type)
-  if (type === 'pet') particles('heart', 6)
-  if (type === 'punch' || type === 'jump' || type === 'dance') particles('star')
+  if (type === 'punch') audio.react(id.part, id.side, id.variation)
+  else audio.play(({ dance: 'laugh', wave: 'pet', brush: 'wash', toilet: 'wash' })[type] ?? type)
+  if (type === 'dance') particles('star')
   if (type === 'wash' || type === 'brush') particles('bubble', 23)
   if (type === 'eat') particles('heart', 4)
-  if (['eat','wash','toilet','brush','punch','dance','wake'].includes(type) && !result.levelUp) notify(result.message)
+  if (type === 'punch') {
+    const reply = {
+      head: 'Aduh, kepalaku!', hand: 'Aduh! Tos pelan saja, ya.',
+      foot: 'Aduh, kakiku!', belly: 'Aduh, perutku!', tail: 'Aduh! Itu ekorku!'
+    }
+    notify(reply[id.part] || result.message, 1150)
+  }
+  if (['eat','wash','toilet','brush','dance','wake'].includes(type) && !result.levelUp) notify(result.message)
   if (result.levelUp) notify(result.message, 2600)
 }
 
@@ -150,6 +159,7 @@ function talk() {
   if (voice === 'recording') return audio.stopVoice()
   if (voice !== 'idle') return audio.cancelVoice()
   $('#toast').hidden = true
+  pet.cancelGesture()
   audio.startVoice({
     onState: setVoice,
     onLevel: volume => {
