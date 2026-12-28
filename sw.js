@@ -1,5 +1,5 @@
-const VERSION = 'a777bc8267c0ef'
-const FILES = ["LICENSE-Baloo-2.txt","LICENSE-Nunito.txt","arcade.webp","assets/baloo-2-latin-wght-normal-BLAU-FGs.woff2","assets/index-DjJIv9ON.js","assets/index-DnQVEmMw.css","assets/nunito-latin-wght-normal-DSmfDcam.woff2","bedtime.webp","faces.webp","icon-192.png","icon-512.png","index.html","manifest.webmanifest","night.webp","parts.webp","portrait.webp","reactions.webp","shirts.webp","softron.webp","treehouse.webp","visemes.webp"]
+const VERSION = '0859871f5ea132'
+const FILES = ["LICENSE-Baloo-2.txt","LICENSE-Nunito.txt","arcade.webp","assets/baloo-2-latin-wght-normal-BLAU-FGs.woff2","assets/index-B5hZOF6w.js","assets/index-BenUYgCf.css","assets/nunito-latin-wght-normal-DSmfDcam.woff2","bedtime.webp","faces.webp","icon-192.png","icon-512.png","index.html","manifest.webmanifest","night.webp","parts.webp","portrait.webp","reactions.webp","shirts.webp","softron.webp","treehouse.webp","visemes.webp"]
 // FILES and VERSION are filled in by the build. Scope caches to this game's directory.
 const prefix = 'softron-' + self.registration.scope + '-'
 const name = prefix + VERSION
