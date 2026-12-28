@@ -36,6 +36,9 @@ const pet = createPet($('#pet'), display, {
     audio.play(sound)
     if (sound === 'rinse') particles('bubble', 20)
   },
+  onRestCue(sound) {
+    audio.play(sound)
+  },
 })
 installFeeding(panel, $('#pet'), pet, (id, from) => interact('eat', id, from))
 installGrooming(panel, $('#pet'), pet, (mode, detail) => interact(mode, detail), cue => audio.play(cue))
@@ -62,6 +65,15 @@ for (let i = 0; i < 20; i++) {
   const mote = document.createElement('i')
   mote.style.cssText = `left:${Math.random()*96}%;top:${12+Math.random()*63}%;animation-delay:-${Math.random()*11}s;animation-duration:${6+Math.random()*6}s`
   motes.append(mote)
+}
+const stars = $('#stars')
+if (stars) {
+  for (let i = 0; i < 14; i++) {
+    const star = document.createElement('i')
+    const size = 2.6 + (i % 3) * 1.1
+    star.style.cssText = `left:${14 + (i * 29) % 72}%;top:${7 + (i * 19) % 36}%;width:${size}px;height:${size}px;animation-delay:-${(i * .7) % 4}s;animation-duration:${2.6 + (i % 4) * .7}s`
+    stars.append(star)
+  }
 }
 
 function particles(kind, count = 8) {
@@ -151,7 +163,7 @@ function interact(type, id, from) {
   }
   if (!feedback(result)) return
   if (view) close()
-  pet.animate(type, type === 'eat' ? { id, from, full } : id)
+  pet.animate(type, type === 'eat' ? { id, from, full } : type === 'wake' ? { energy: state.energy } : id)
   if (type === 'eat') {
     notify(result.levelUp ? result.message : full ? 'Nyam! Sekarang aku kenyang.' : result.message, result.levelUp ? 2600 : 1900)
     return
@@ -309,9 +321,13 @@ panel.addEventListener('click', e => {
 panel.addEventListener('cancel', e => { e.preventDefault(); close() })
 document.addEventListener('keydown', e => { if (e.key === 'Escape') audio.cancelVoice() })
 function tick() {
-  if (progress.tick().changed) {
+  const result = progress.tick()
+  if (result.changed) {
     update()
     if (['quest', 'daily', 'profile'].includes(view)) render()
+    if (result.restedFull && !document.hidden && !view && !cleanupGame && voice === 'idle') {
+      notify('Energi sudah penuh! Ketuk untuk membangunkanku.', 3200)
+    }
   }
 }
 function needHint() {
@@ -324,7 +340,10 @@ setTimeout(needHint, 4800)
 setInterval(needHint, 90000)
 setInterval(tick, 1800)
 document.addEventListener('visibilitychange', tick)
+window.addEventListener('focus', tick)
+window.addEventListener('pageshow', tick)
 if (!state.persistent) notify('Penyimpanan diblokir. Progres hanya tersimpan selama sesi ini.', 5000)
+else if (progress.restedOffline) notify('Selamat datang kembali! Energi Softron sudah penuh.', 3400)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   // Finish loading the room before fetching nonessential scenes for offline play.
   const install = () => navigator.serviceWorker.register('./sw.js').catch(() => { /* Online mode is still playable. */ })

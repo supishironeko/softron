@@ -35,6 +35,7 @@ const reactions = {
   // Gentle soapy suds and crisp bristle swishes for interactive bath & brushing.
   lather:  { tap: 0, brush: .15, calls: [[.024, .068, 310, 520, 660, .038], [.095, .065, 420, 680, 810, .032]] },
   bristle: { tap: 0, brush: .125, crisp: true, calls: [[.018, .058, 380, 490, 340, .028], [.082, .056, 350, 460, 320, .024]] },
+  yawn:    { tap: 0, brush: .22, calls: [[.025, .145, 310, 395, 255, .048], [.155, .155, 255, 215, 165, .042]] },
 }
 
 function synthesize(ctx, { tap, brush, calls, crisp }, side, variation) {

@@ -26,6 +26,8 @@ export const clothes = [
 const KEY = 'softron.progress.v1'
 const minute = 60_000
 const decay = { hunger: 5 * minute, fun: 7 * minute, hygiene: 9 * minute, energy: 10 * minute }
+// Resting slows down hunger, boredom and dirtiness while energy recovers.
+const sleepDecay = { hunger: 7.5 * minute, fun: 14 * minute, hygiene: 18 * minute }
 const slots = ['shirt', 'hat', 'glasses']
 const missions = [
   { id: 'eat', title: 'Beri makan Softron', goal: 1, reward: 15 },
@@ -129,6 +131,8 @@ export function createProgress({ storage, now = Date.now } = {}) {
   function tick() {
     const time = now()
     const today = dayOf(time)
+    const energyBefore = state.energy
+    const wasFull = energyBefore === 100
     let changed = false
     if (today !== state.day) {
       state.day = today
@@ -138,8 +142,11 @@ export function createProgress({ storage, now = Date.now } = {}) {
     }
     for (const [key, interval] of Object.entries(decay)) {
       const resting = key === 'energy' && state.sleeping
-      if (resting && state.energy === 100) continue
-      const period = resting ? 2000 : interval
+      if (resting && state.energy === 100) {
+        if (state.timers[key] < time) state.timers[key] = time
+        continue
+      }
+      const period = resting ? 2000 : state.sleeping ? sleepDecay[key] : interval
       // Never charge more than six hours of care for a long absence.
       const elapsed = Math.min(360 * minute, time - state.timers[key])
       if (elapsed < 0) {
@@ -153,7 +160,9 @@ export function createProgress({ storage, now = Date.now } = {}) {
       changed = true
     }
     if (changed) save()
-    return { ok: true, changed }
+    const gainedEnergy = Math.max(0, state.energy - energyBefore)
+    const restedFull = state.sleeping && !wasFull && state.energy === 100
+    return { ok: true, changed, gainedEnergy, restedFull }
   }
 
   function finish(message, { coins = 0, xp = 0, mission } = {}) {
@@ -180,7 +189,10 @@ export function createProgress({ storage, now = Date.now } = {}) {
       if (type === 'wake' && !state.sleeping) return fail('Aku sudah bangun!')
       state.sleeping = type === 'sleep'
       state.timers.energy = now()
-      return finish(state.sleeping ? 'Selamat tidur, Softron!' : 'Aku sudah bangun!')
+      const msg = state.sleeping
+        ? 'Selamat tidur, Softron!'
+        : state.energy >= 90 ? 'Segar lagi! Ayo main!' : 'Aku sudah bangun!'
+      return finish(msg)
     }
     if (type === 'eat') {
       const item = foods.find(food => food.id === id)
@@ -259,6 +271,11 @@ export function createProgress({ storage, now = Date.now } = {}) {
     return finish('Mulai lagi bersama Softron!')
   }
 
-  if (!tick().changed) save()
-  return { state, tick, act, buy, equip, claim, daily, reset, save }
+  const initial = tick()
+  if (!initial.changed) save()
+  return {
+    state, tick, act, buy, equip, claim, daily, reset, save,
+    restedOffline: Boolean(initial.restedFull),
+    gainedOfflineEnergy: initial.gainedEnergy,
+  }
 }

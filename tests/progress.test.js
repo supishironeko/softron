@@ -158,10 +158,37 @@ test('tidur memulihkan energi saat luring, menolak aksi lain dan berakhir saat d
   const game = reload()
   assert.equal(game.state.energy, 100)
   assert.equal(game.state.sleeping, true)
-  assert.equal(game.act('wake').ok, true)
+  assert.equal(game.restedOffline, true)
+  assert.equal(game.gainedOfflineEnergy, 10)
+  const woken = game.act('wake')
+  assert.equal(woken.ok, true)
+  assert.match(woken.message, /Segar/)
   advance(10 * minute)
   game.tick()
   assert.equal(game.state.energy, 99)
+})
+
+test('saat tidur luring kebutuhan lain turun lebih pelan dan timer energi penuh tidak basi', () => {
+  const { state, act, advance, reload } = setup()
+  state.energy = 40
+  const startFun = state.fun
+  const startHygiene = state.hygiene
+  act('sleep')
+  // 2 hours offline while sleeping: energy recovers to 100, fun/hygiene decay at half speed.
+  advance(120 * minute)
+  const back = reload()
+  assert.equal(back.state.energy, 100)
+  assert.equal(back.restedOffline, true)
+  assert.equal(back.state.fun, startFun - Math.floor(120 / 14))
+  assert.equal(back.state.hygiene, startHygiene - Math.floor(120 / 18))
+  // Stay sleeping another 2 hours at 100%: no extra offline flag and energy stays 100 on wake.
+  advance(120 * minute)
+  const still = reload()
+  assert.equal(still.state.energy, 100)
+  assert.equal(still.restedOffline, false)
+  assert.equal(still.act('wake').ok, true)
+  assert.equal(still.tick().changed, false)
+  assert.equal(still.state.energy, 100)
 })
 
 test('waktu parsial tersimpan dan kebutuhan turun maksimal enam jam saat lama tidak bermain', () => {

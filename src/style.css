@@ -24,9 +24,19 @@ body { margin:0; overflow:hidden; user-select:none; -webkit-user-select:none; -w
 #glow { background:linear-gradient(#30170136,transparent 18%,transparent 75%,#31130145),radial-gradient(ellipse,transparent 65%,#49260424); transition:background-color .85s }
 .moonlight { opacity:0; transition:opacity .85s }
 .night .moonlight { opacity:1 }
-.night #glow { background-color:#0d124419 }
-.night #stage { filter:brightness(.94) saturate(.88) }
+.night #glow {
+  background:
+    radial-gradient(ellipse 66% 56% at 50% 48%, #ffe7a81c 0%, transparent 62%),
+    radial-gradient(ellipse at 50% 42%, transparent 44%, #090e3375 100%),
+    linear-gradient(#0b124055, transparent 26%, transparent 72%, #0a0c2e6b);
+}
+.night #stage { filter:brightness(.93) saturate(.9) drop-shadow(0 0 28px #a9dcff26) }
+#stars { position:absolute; inset:0 0 42% 0; pointer-events:none; opacity:0; transition:opacity .95s }
+.night #stars { opacity:1 }
+#stars i { position:absolute; display:block; width:4px; height:4px; border-radius:50%; background:#fffbe0; box-shadow:0 0 8px 2px #b6e9ffcc; animation:twinkle ease-in-out infinite }
+@keyframes twinkle { 0%,100% {opacity:.25;transform:scale(.75)} 50% {opacity:1;transform:scale(1.25)} }
 #motes i { position:absolute; display:block; width:5px; height:5px; border-radius:50%; background:#fffdb9; box-shadow:0 0 6px 2px #ffe786ba; animation:drift linear infinite; opacity:0 }
+.night #motes i { width:6px; height:6px; background:#dcfeff; box-shadow:0 0 10px 3px #85ecffbf,0 0 16px 4px #ffe5885c }
 @keyframes drift { 0% {opacity:0} 50% {opacity:.7} 100% {transform:translate(3vw,-18dvh);opacity:0} }
 #stage { position:absolute; left:50%; top:var(--floor); width:calc(var(--pet) * 1.2862); height:calc(var(--pet) * 1.3826); transform:translate(-50%,-92.675%); transition:width .26s,height .26s,top .26s,left .26s,filter .5s }
 #pet, #particles { position:absolute; inset:0; width:100%; height:100%; touch-action:none }
@@ -98,12 +108,12 @@ button:focus-visible, #pet:focus-visible { outline:4px solid white; box-shadow:0
 .waves { display:flex; align-items:center; gap:3px }
 .waves i { display:block; width:4px; height:calc(6px + 21px * var(--volume,0)); background:#00b79b; border-radius:6px }
 .waves i:nth-child(odd) { height:calc(4px + 10px * var(--volume,0)) }
-.sleeping-text { display:none; position:absolute; left:calc(50% + var(--pet)*.29); top:28%; font:800 calc(var(--pet)*.12)/1 'Baloo 2',sans-serif; color:white; text-shadow:0 3px 2px #262147 }
+.sleeping-text { display:none; position:absolute; left:calc(50% + var(--pet)*.24); top:calc(var(--floor) - var(--pet)*.82); font:800 calc(var(--pet)*.115)/1 'Baloo 2',sans-serif; color:#f4fbff; text-shadow:0 3px 2px #262147,0 0 14px #8ee2ffaa }
 .night .sleeping-text { display:block }
-.sleeping-text span { position:absolute; animation:doze 3s linear infinite; opacity:0 }
-.sleeping-text span:nth-child(2){animation-delay:1s}
-.sleeping-text span:nth-child(3){animation-delay:2s}
-@keyframes doze { 0%{opacity:0;transform:scale(.5)} 30%,75%{opacity:1} 100%{transform:translate(125%,-170%) rotate(14deg);opacity:0} }
+.sleeping-text span { position:absolute; animation:doze 3.4s ease-in-out infinite; opacity:0 }
+.sleeping-text span:nth-child(2){animation-delay:1.1s}
+.sleeping-text span:nth-child(3){animation-delay:2.2s}
+@keyframes doze { 0%{opacity:0;transform:scale(.45) translate(0,12%)} 30%,72%{opacity:.95} 100%{transform:translate(120%,-165%) scale(1.06) rotate(14deg);opacity:0} }
 @media(hover:hover) {
   #home button:hover,#panel button:hover { filter:brightness(1.08); transform:translateY(-3px) scale(1.04) }
 }

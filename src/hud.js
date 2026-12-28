@@ -59,7 +59,12 @@ export function mountHud(root, state) {
     }
     get('.daily').classList.toggle('alert', state.dailyReady)
     get('.quest').classList.toggle('alert', state.quests.some(q => !q.claimed && q.progress >= q.goal))
-    get('.sleep b').textContent = state.sleeping ? 'Bangun' : 'Tidur'
+    const sleepBtn = get('.sleep')
+    sleepBtn.querySelector('b').textContent = state.sleeping ? 'Bangun' : 'Tidur'
+    sleepBtn.classList.toggle('alert', state.sleeping && state.energy === 100)
+    sleepBtn.setAttribute('aria-label', state.sleeping
+      ? (state.energy === 100 ? 'Bangun, energi sudah penuh' : 'Bangunkan Softron')
+      : (state.energy < 25 ? 'Tidur, Softron mengantuk' : 'Tidurkan Softron'))
     document.body.classList.toggle('night', state.sleeping)
   }
 }

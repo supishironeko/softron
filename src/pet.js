@@ -1,6 +1,7 @@
 import { accessory } from './accessories.js'
 import { createScrub, nearBrushZone, nearWashZone } from './groom.js'
 import { nearMouth } from './meal.js'
+import { drowsiness } from './rest.js'
 import { fruit } from './fruit.js'
 import { icon } from './icons.js'
 import { screenArt } from './privacy.js'
@@ -38,7 +39,7 @@ export function itemArt(id) {
   return `<svg viewBox="${viewBox}" aria-hidden="true"><image href="${source(accessory(id))}" x="0" y="-150" width="1254" height="850"/></svg>`
 }
 
-export function createPet(canvas, state, { onAction, reducedMotion, onMealCue, onGroomCue }) {
+export function createPet(canvas, state, { onAction, reducedMotion, onMealCue, onGroomCue, onRestCue }) {
   const ctx = canvas.getContext('2d')
   const images = Object.fromEntries(['softron', 'faces', 'shirts', 'parts'].map(id => [id, load('./' + id + '.webp')]))
   const props = {}
@@ -56,7 +57,7 @@ export function createPet(canvas, state, { onAction, reducedMotion, onMealCue, o
   const fx = createTouchFX()
   const { begin, mark, hit } = createAnatomy(ctx)
   let paused = false, ready = false, lastDraw = -Infinity, contact, food, headFrame
-  let lastCue, lastGroomCue, scrub = null, voice = 'idle'
+  let lastCue, lastGroomCue, lastRestCue, scrub = null, voice = 'idle'
 
   function animate(name, detail) {
     const now = performance.now()
@@ -70,6 +71,7 @@ export function createPet(canvas, state, { onAction, reducedMotion, onMealCue, o
     motion.animate(name, detail, now)
     lastCue = null
     lastGroomCue = null
+    lastRestCue = null
     if (name === 'eat') {
       food = 'food-' + detail.id
       prop(food)
@@ -295,6 +297,10 @@ export function createPet(canvas, state, { onAction, reducedMotion, onMealCue, o
       lastGroomCue = pose.groom.cue
       onGroomCue?.(pose.groom.sound)
     }
+    if (pose.restCue && pose.restCue !== lastRestCue) {
+      lastRestCue = pose.restCue
+      onRestCue?.(pose.restSound)
+    }
     const outfit = state.sleeping ? { shirt: 'pajamas' } : state.outfit
     ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0)
     ctx.clearRect(0, 0, W, H)
@@ -333,8 +339,10 @@ export function createPet(canvas, state, { onAction, reducedMotion, onMealCue, o
     if (canvas.dataset.face !== pose.face) canvas.dataset.face = pose.face
     const groomMode = live ? live.mode : ''
     const groomPct = live ? String(Math.round(live.progress * 100)) : ''
+    const sleepy = state.sleeping ? 'asleep' : drowsiness(state.energy) > 0 ? 'drowsy' : ''
     if (canvas.dataset.groom !== groomMode) canvas.dataset.groom = groomMode
     if (canvas.dataset.groomProgress !== groomPct) canvas.dataset.groomProgress = groomPct
+    if (canvas.dataset.sleepy !== sleepy) canvas.dataset.sleepy = sleepy
   }
   function loop(now) {
     requestAnimationFrame(loop)

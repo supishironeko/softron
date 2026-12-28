@@ -196,6 +196,12 @@ test('groom cues are short, centered and distinct, with crisper texture for toot
   }
   assert.notEqual(durations.lather, durations.bristle)
   assert.ok(texture.bristle > texture.lather * 1.5)
+
+  fake.now += 450
+  await audio.play('yawn')
+  const { buffer: yawnBuf } = clips.at(-1).source
+  assert.ok(yawnBuf.duration > .25 && yawnBuf.duration < .42)
+  assert.deepEqual(yawnBuf.getChannelData(0), yawnBuf.getChannelData(1))
 })
 
 test('reactions respect sound preferences, hidden tabs and the entire voice session', async t => {
