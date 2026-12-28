@@ -2,7 +2,6 @@
 const effects = {
   tap: [[570, 780, .065, 0, .065]],
   laugh: [[520, 880, .1, 0, .085], [620, 970, .12, .13, .085], [740, 540, .14, .29, .08]],
-  eat: [[230, 90, .11, 0, .12, 'triangle'], [390, 190, .08, .12, .08, 'triangle'], [240, 480, .18, .21, .07]],
   wash: [[340, 560, .11, 0, .065], [470, 810, .13, .08, .07], [650, 1120, .14, .23, .06], [500, 830, .11, .36, .055]],
   sleep: [[523, 523, .48, 0, .05], [392, 392, .55, .23, .052], [262, 262, .72, .52, .055]],
   wake: [[392, 392, .24, 0, .065], [523, 523, .27, .12, .07], [784, 784, .48, .24, .058]],
@@ -26,9 +25,15 @@ const reactions = {
   pet:   { tap: 0, brush: .19, calls: [[.068, .288, 193, 251, 185, .055]] },
   poke:  { tap: 245, brush: .065, calls: [[.035, .13, 235, 362, 329, .069]] },
   jump:  { tap: 135, brush: .145, calls: [[.055, .218, 204, 414, 368, .069], [.291, .092, 335, 380, 268, .048]] },
+  // Individual mouth sounds start on the animation's bite or swallow frame.
+  crunch: { tap: 220, brush: .115, crisp: true, calls: [[.046, .1, 254, 136, 107, .036]] },
+  bite:   { tap: 170, brush: .083, calls: [[.018, .055, 342, 201, 133, .055], [.075, .1, 148, 179, 123, .039]] },
+  sip:    { tap: 0, brush: .215, calls: [[.042, .11, 205, 337, 256, .023], [.16, .075, 245, 567, 409, .039]] },
+  gulp:   { tap: 0, brush: .071, calls: [[0, .091, 125, 271, 218, .061], [.083, .125, 220, 132, 94, .067]] },
+  full:   { tap: 0, brush: .085, calls: [[.01, .134, 241, 291, 256, .064], [.155, .198, 265, 232, 191, .057]] },
 }
 
-function synthesize(ctx, { tap, brush, calls }, side, variation) {
+function synthesize(ctx, { tap, brush, calls, crisp }, side, variation) {
   const rate = 22050
   const pitch = .91 + .18 * variation
   const speed = 1.065 - .13 * variation
@@ -49,6 +54,20 @@ function synthesize(ctx, { tap, brush, calls }, side, variation) {
     if (tap) {
       phase += turn * tap * pitch * (.39 + .84 * Math.exp(-38 * t)) / rate
       left[i] += .106 * Math.sin(phase) * Math.sin(Math.PI * Math.min(.5, t * 65)) * Math.exp(-5 * t / brush)
+    }
+  }
+
+  // Several tiny fractures make crisp fruit sound different from a soft bite.
+  // Vary the spacing and soften the high frequencies as the bite trails off.
+  if (crisp) {
+    for (let at = .002; at < brush; at += .008 + .019 * Math.random()) {
+      let grain = 0
+      const strength = 1 - .65 * at / brush
+      for (let i = Math.ceil(at / dt); i * dt < at + .022; i++) {
+        const t = (i * dt - at) / .022
+        grain += (.25 + .52 * strength) * (Math.random() * 2 - 1 - grain)
+        left[i] += .15 * strength * grain * Math.min(1, 18 * t) * (1 - t) ** 2
+      }
     }
   }
 

@@ -109,6 +109,64 @@ test('rapid taps are throttled across parts, and variation is bounded', async t 
   assert.ok(durations[0] > .2 && durations[0] < durations[1] && durations[1] < .26)
 })
 
+test('meal cues are short, distinct and centered, with extra texture for crisp fruit', async t => {
+  const { audio, clips, fake } = setup(t)
+  // Repeat the same variation and grain pattern on every run.
+  let seed = 17
+  t.mock.method(Math, 'random', () => {
+    seed = seed * 16807 % 2147483647
+    return seed / 2147483647
+  })
+  const names = ['crunch', 'bite', 'sip', 'gulp', 'full']
+  const lengths = new Set()
+  const texture = {}
+  for (const name of names) {
+    fake.now += 450
+    const before = clips.length
+    await audio.play(name)
+    assert.equal(clips.length, before + 1)
+    const { source } = clips.at(-1)
+    const { buffer } = source
+    const data = buffer.getChannelData(0)
+    assert.deepEqual(data, buffer.getChannelData(1))
+    assert.ok(data.every(Number.isFinite))
+    assert.ok(Math.abs(data[0]) < .001 && Math.abs(data.at(-1)) < .001)
+    const peak = data.reduce((max, x) => Math.max(max, Math.abs(x)), 0)
+    assert.ok(peak > .025 && peak < .35)
+    assert.ok(buffer.duration > .1 && buffer.duration < .4)
+    lengths.add(buffer.duration)
+    // Compare adjacent-sample changes over the first 50 ms.
+    const attack = data.subarray(0, Math.round(buffer.sampleRate * .05))
+    texture[name] = attack.reduce((n, x, i) => i ? n + (x - attack[i - 1]) ** 2 : n, 0)
+    source.onended()
+    assert.equal(source.disconnected, true)
+  }
+  assert.equal(lengths.size, names.length)
+  assert.ok(texture.crunch > texture.bite * 2)
+})
+
+test('meal cues stop on mute, recording or hidden tab and never queue for later', async t => {
+  const { audio, clips, page, start } = setup(t)
+  await audio.play('sip')
+  audio.setSound(false)
+  await audio.play('bite')
+  assert.equal(clips[0].source.stopped, true)
+  audio.setSound(true)
+  await audio.play('crunch')
+  await start()
+  assert.equal(clips[1].source.stopped, true)
+  await audio.play('gulp')
+  audio.cancelVoice()
+  await audio.play('full')
+  page.hidden = true
+  page.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(clips[2].source.stopped, true)
+  await audio.play('bite')
+  page.hidden = false
+  page.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(clips.length, 3)
+})
+
 test('reactions respect sound preferences, hidden tabs and the entire voice session', async t => {
   const { audio, page, start, clips } = setup(t)
   audio.setSound(false)

@@ -1,7 +1,8 @@
+import { createMeal } from './meal.js'
 import { reflexDuration, sampleReflex } from './reflex.js'
 
 const durations = {
-  pet: 1.35, poke: .82, jump: 1.18, eat: 1.8, wash: 2.3, sleep: 1.1,
+  pet: 1.35, poke: .82, jump: 1.18, full: 1.55, wash: 2.3, sleep: 1.1,
   wake: 1.45, dance: 4.5, toilet: 2, brush: 2.2, dress: 1.05, wave: 1.78, reward: 1.45,
 }
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
@@ -9,12 +10,12 @@ const smooth = x => clamp(x) ** 2 * (3 - 2 * clamp(x))
 const { PI, sin } = Math
 const follow = (x, target, dt, lag) => target + (x - target) * Math.exp(-dt / lag)
 const joints = ['headX','headY','headTilt','chestX','chestY','chestTilt','leftArm','rightArm',
-  'leftWrist','rightWrist','leftCurl','rightCurl','leftLeg','rightLeg','leftLift','rightLift','tail','height','shift']
+  'leftWrist','rightWrist','fold','leftCurl','rightCurl','leftLeg','rightLeg','leftLift','rightLift','tail','height','shift']
 
 // Time-based, so that easing has the same feel at 20 and 120 frames per second.
 export function createMotion({ random = Math.random, since = performance.now() } = {}) {
   let action = '', contact, start = since, duration = 0, previous, last, lastTime = since
-  let stroke, look, lookAt = -Infinity, food, volume = 0, voice = 'idle'
+  let meal, stroke, look, lookAt = -Infinity, food, volume = 0, voice = 'idle'
   let eyeX = 0, eyeY = 0, turn = 0, nod = 0, talk = 0, listen = 0, touch = 0
   let caress = 0, blinkAt = since + 2400, secondBlink = false
   function animate(name, detail, now) {
@@ -22,7 +23,8 @@ export function createMotion({ random = Math.random, since = performance.now() }
     action = name
     start = now
     contact = detail
-    duration = name === 'punch' ? reflexDuration(detail.part, detail.variation) : durations[name] || 0
+    meal = name === 'eat' ? createMeal(detail) : null
+    duration = name === 'punch' ? reflexDuration(detail.part, detail.variation) : meal?.duration || durations[name] || 0
   }
 
   function sample(now, state, reduced) {
@@ -37,9 +39,10 @@ export function createMotion({ random = Math.random, since = performance.now() }
     const rest = sleeping ? a === 'sleep' ? smooth(p * 1.45) : 1 : a === 'wake' ? 1 - smooth(p * 3) : 0
     const breathe = sin(t * (sleeping ? 1.7 : 2.45)) + .17 * sin(t * 4.7)
     const reflex = a === 'punch' ? sampleReflex(contact.part, side, age, contact.variation) : null
-    const target = food || stroke || (now - lookAt < 2800 ? look : null)
+    const eating = a === 'eat' ? meal.sample(age, reduced) : null
+    const target = food || stroke || (eating ? eating.snack : now - lookAt < 2800 ? look : null)
     const x = target ? clamp((target.x - 575) / 456, -1, 1) : 0
-    const y = target ? clamp((target.y - 375) / 515, -1, 1) : 0
+    const y = target ? clamp((target.y - 375) / (eating || food ? 295 : 515), -1, 1) : 0
     const moving = !sleeping && !reflex
     const glanceAtHand = contact?.part === 'hand' && (reflex?.face === 'left' || reflex?.face === 'right')
     const glanceAtFoot = contact?.part === 'foot' && reflex?.face === 'down'
@@ -57,7 +60,7 @@ export function createMotion({ random = Math.random, since = performance.now() }
     talk = follow(talk, level, dt, level > talk ? .026 : .071)
 
     const pose = {
-      action: a, p, age, rest, height: 0, shift: 0,
+      action: a, p, age, rest, height: 0, shift: 0, fold: 0, meal: eating, jaw: 0,
       headX: turn * 16, headY: -breathe * 5 + nod * 11 + rest * 38,
       headTilt: .022 * sin(t * 1.37) + turn * .082 + rest * .14,
       chestX: 3 * sin(t * 1.05), chestY: -breathe * 6 + rest * 112,
@@ -141,11 +144,32 @@ export function createMotion({ random = Math.random, since = performance.now() }
       pose.rightLeg += .42 * Math.max(0, beat)
       pose.tail -= .15 * beat
       if (beat > .2) pose.face = 'laugh'
-    } else if (a === 'eat') {
-      pose.face = p < .42 ? 'gasp' : p < .84 ? (Math.floor(p * 12) % 2 ? 'asleep' : 'smile') : 'laugh'
-      pose.headY += 15 * Math.abs(ripple)
-      pose.leftArm -= .45 * wave
-      pose.rightArm -= .45 * wave
+    } else if (eating) {
+      const { jaw, chew, hands, nod, savor, satisfied, blink } = eating
+      pose.face = 'smile'
+      pose.jaw = jaw
+      pose.blink = blink
+      pose.brow += .66 * jaw - .26 * savor
+      pose.headY += 15 * nod - 9 * chew - 15 * savor + 9 * satisfied
+      pose.headTilt += .038 * chew * sin(age * 13) + .078 * satisfied
+      pose.chestY += 10 * nod - 8 * savor + 11 * satisfied
+      pose.tail += .15 * wave * sin(age * 6)
+      pose.fold = hands * .98 + satisfied * .61
+      pose.leftWrist += .09 * chew
+      pose.rightWrist -= .09 * chew
+      pose.leftCurl += .4 * hands + .24 * satisfied
+      pose.rightCurl += .4 * hands + .24 * satisfied
+    } else if (a === 'full') {
+      // A gentle shake of the head and both palms on a full tummy.
+      pose.face = 'smile'
+      pose.blink = smooth((p - .18) / .1) * smooth((.5 - p) / .12)
+      pose.fold = .63 * smooth(p / .31) * smooth((1 - p) / .35)
+      pose.headX += 29 * ripple
+      pose.headTilt += .105 * ripple
+      pose.headY += 14 * wave
+      pose.chestY += 11 * wave
+      pose.brow += .46 * wave
+      pose.tail -= .11 * wave
     } else if (a === 'brush' || a === 'wash') {
       pose.face = a === 'wash' ? 'laugh' : 'happy'
       pose.headTilt += ripple * .085
@@ -176,8 +200,11 @@ export function createMotion({ random = Math.random, since = performance.now() }
       pose.rightArm += .32 * talk
     }
     if (food) {
-      pose.face = 'gasp'
-      pose.brow += .42
+      const hungry = state.hunger !== 100
+      pose.face = hungry && !food.near ? 'gasp' : 'smile'
+      pose.jaw = hungry && food.near ? .8 : 0
+      pose.brow += hungry ? .42 : .16
+      pose.headY += hungry && food.near ? 9 : 0
     }
     if (sleeping) pose.face = 'asleep'
 
@@ -187,7 +214,7 @@ export function createMotion({ random = Math.random, since = performance.now() }
     }
     const blink = now - blinkAt
     if (blink >= 0 && blink < 165 && !reflex && !sleeping) {
-      pose.blink = smooth(blink / 64) * smooth((165 - blink) / 84)
+      pose.blink = Math.max(pose.blink, smooth(blink / 64) * smooth((165 - blink) / 84))
     }
 
     // Blend from the last displayed pose when another action interrupts this one.

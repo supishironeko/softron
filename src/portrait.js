@@ -104,17 +104,17 @@ function eyes(ctx, original, x, y, aperture = socket, mirrorX = 1158) {
 
 // Animate the jaw inside a stationary muzzle. The upper teeth stay against
 // the top lip while the lower lip and tongue follow the recorded syllable.
-function mouth(ctx, amplitude) {
+function mouth(ctx, amplitude, chew = 0) {
   if (amplitude < .047) return
   const open = Math.min(1, amplitude * 1.28)
   const width = 79 + 13 * open
   const depth = 14 + 100 * open
   ctx.save()
-  ctx.translate(580, 501)
+  ctx.translate(580 + 4 * chew, 501)
   ctx.beginPath()
   ctx.moveTo(-width, -9)
   ctx.bezierCurveTo(-width * .67, 13, width * .67, 13, width, -9)
-  ctx.bezierCurveTo(width * .85, depth * .72, width * .49, depth, 0, depth)
+  ctx.bezierCurveTo(width * .85, depth * .72, width * .49, depth, 9 * chew, depth)
   ctx.bezierCurveTo(-width * .49, depth, -width * .85, depth * .72, -width, -9)
   ctx.closePath()
   ctx.shadowColor = '#a63c2b9e'
@@ -183,6 +183,7 @@ export function drawPortrait(ctx, images, pose, outfit, contact, prop, mark) {
   }
   if (features[face]) expression(ctx, images, pose, face)
   if (pose.speech !== null) mouth(ctx, pose.speech)
+  else if (pose.jaw > 0) mouth(ctx, pose.jaw, pose.meal?.chew)
   for (const id of [outfit.glasses, outfit.hat]) {
     const layer = id && prop(id)
     if (!layer) continue

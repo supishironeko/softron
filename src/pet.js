@@ -1,4 +1,5 @@
 import { accessory } from './accessories.js'
+import { nearMouth } from './meal.js'
 import { fruit } from './fruit.js'
 import { icon } from './icons.js'
 import { screenArt } from './privacy.js'
@@ -36,7 +37,7 @@ export function itemArt(id) {
   return `<svg viewBox="${viewBox}" aria-hidden="true"><image href="${source(accessory(id))}" x="0" y="-150" width="1254" height="850"/></svg>`
 }
 
-export function createPet(canvas, state, { onAction, reducedMotion }) {
+export function createPet(canvas, state, { onAction, reducedMotion, onMealCue }) {
   const ctx = canvas.getContext('2d')
   const images = Object.fromEntries(['softron', 'faces', 'shirts', 'parts'].map(id => [id, load('./' + id + '.webp')]))
   const props = {}
@@ -53,19 +54,20 @@ export function createPet(canvas, state, { onAction, reducedMotion }) {
   const motion = createMotion()
   const fx = createTouchFX()
   const { begin, mark, hit } = createAnatomy(ctx)
-  let paused = false, ready = false, lastDraw = -Infinity, contact, food = '', voice = 'idle'
+  let paused = false, ready = false, lastDraw = -Infinity, contact, food, headFrame, lastCue, voice = 'idle'
 
   function animate(name, detail) {
     const now = performance.now()
-    contact = detail && typeof detail === 'object' ? detail : null
+    contact = detail?.part ? detail : null
     if (contact) {
       canvas.dataset.part = contact.part
       canvas.dataset.side = contact.side
     }
-    motion.animate(name, contact, now)
+    motion.animate(name, detail, now)
+    lastCue = null
     if (name === 'eat') {
-      food = detail
-      prop('food-' + detail)
+      food = 'food-' + detail.id
+      prop(food)
     }
     if (['brush', 'wash', 'toilet'].includes(name)) prop(name)
     if (!reducedMotion()) fx.trigger(name, contact, now)
@@ -107,14 +109,31 @@ export function createPet(canvas, state, { onAction, reducedMotion }) {
   // as they curl toward the viewer. Draw the palm and thumb over the seam.
   const fingers = new Path2D('M0 750 L600 1260 V1300 H0 Z')
   const pad = new Path2D('M0 568 L600 1168 V1275 L0 765 Z')
-  function arm(side, angle, wrist, curl) {
+  // Keep the upper arm behind the sleeve. A round cap covers the elbow as
+  // the forearm swings forward in front of the shirt to cradle a snack.
+  const shoulder = new Path2D('M0 0 H600 V1092 L0 492 Z')
+  const forearm = new Path2D('M0 490 L600 1090 V1300 H0 Z')
+  forearm.moveTo(387, 824)
+  forearm.arc(334, 824, 53, 0, Math.PI * 2)
+  function arm(side, angle, wrist, curl, fold, front = false) {
     ctx.save()
     mirror(side)
     pivot(414, 744, angle, () => {
       const dest = [158, 674, 318, 344]
+      if (fold > .01) {
+        if (!front) {
+          ctx.clip(shoulder)
+          return layer('hand', side, images.parts, pieces.arm, dest, (x, y) => y - x <= 492)
+        }
+        ctx.translate(334, 824)
+        ctx.rotate(-2.68 * fold)
+        ctx.translate(-334, -824)
+        ctx.clip(forearm)
+      }
       ctx.save()
       ctx.clip(upper)
-      layer('hand', side, images.parts, pieces.arm, dest, (x, y) => y - x <= 600)
+      layer('hand', side, images.parts, pieces.arm, dest, (x, y) =>
+        y - x <= 600 && (!front || y - x >= 490 || Math.hypot(x - 334, y - 824) <= 53))
       ctx.restore()
       pivot(286, 868, wrist, () => {
         if (curl < .16) {
@@ -154,27 +173,60 @@ export function createPet(canvas, state, { onAction, reducedMotion }) {
     ctx.translate(pose.chestX, pose.chestY)
     pivot(575, 928, pose.chestTilt, () => {
       layer('belly', 0, images.parts, pieces.body, [401, 642, 347, 365])
-      arm(-1, pose.leftArm, pose.leftWrist, pose.leftCurl)
-      arm(1, pose.rightArm, pose.rightWrist, pose.rightCurl)
+      arm(-1, pose.leftArm, pose.leftWrist, pose.leftCurl, pose.fold)
+      arm(1, pose.rightArm, pose.rightWrist, pose.rightCurl, pose.fold)
       if (outfit.shirt) layer('belly', 0, images.shirts, shirtFrame(outfit.shirt), [334, 616, 482, 361])
+      if (pose.fold > .01) {
+        arm(-1, pose.leftArm, pose.leftWrist, pose.leftCurl, pose.fold, true)
+        arm(1, pose.rightArm, pose.rightWrist, pose.rightCurl, pose.fold, true)
+      }
       shadow(573 + pose.headX * .4, 647 + pose.headY * .48, 216, 80, .55)
       ctx.translate(pose.headX, pose.headY)
-      pivot(575, 617, pose.headTilt, () => drawPortrait(ctx, images, pose, outfit, contact, prop, mark))
-      if (pose.action === 'eat' || pose.action === 'brush' || pose.action === 'wash') useProp(pose)
+      pivot(575, 617, pose.headTilt, () => {
+        headFrame = ctx.getTransform()
+        drawPortrait(ctx, images, pose, outfit, contact, prop, mark)
+        if (pose.meal?.snack) serve(pose.meal.snack)
+      })
+      if (pose.action === 'brush' || pose.action === 'wash') useProp(pose)
     })
     ctx.restore()
   }
 
+  function serve({ x, y, size, angle, notch }) {
+    const sprite = prop(food)
+    if (!sprite || size < 1) return
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(angle)
+    ctx.scale(size / 100, size / 100)
+    if (notch > 0) {
+      // Bite marks stay with the snack when it moves away from the lips.
+      ctx.beginPath()
+      ctx.rect(-50, -50, 100, 100)
+      ctx.moveTo(-30, -50)
+      ctx.bezierCurveTo(-31, -50 + 29 * notch, -16, -50 + 36 * notch, -9, -50 + 32 * notch)
+      ctx.quadraticCurveTo(3, -50 + 49 * notch, 14, -50 + 29 * notch)
+      ctx.quadraticCurveTo(35, -50 + 30 * notch, 34, -50)
+      ctx.closePath()
+      ctx.clip('evenodd')
+    }
+    ctx.drawImage(sprite, -50, -50, 100, 100)
+    ctx.restore()
+  }
   function useProp({ action: a, p }) {
-    const sprite = prop(a === 'eat' ? 'food-' + food : a)
-    const size = a === 'eat' ? 212 * Math.min(1, p * 7, Math.max(0, 1.87 - p * 2.9)) : 222 * Math.min(1, Math.sin(p * Math.PI) * 3)
-    const x = a === 'brush' ? 626 + Math.sin(p * 40) * 92 : a === 'wash' ? 584 + 239 * Math.sin(p * 12) : 575
-    const y = a === 'brush' ? 554 : a === 'wash' ? 290 + 80 * Math.sin(p * 24) : 545 + 368 * Math.max(0, 1 - p * 2.5)
+    const sprite = prop(a)
+    const size = 222 * Math.min(1, Math.sin(p * Math.PI) * 3)
+    const x = a === 'brush' ? 626 + Math.sin(p * 40) * 92 : 584 + 239 * Math.sin(p * 12)
+    const y = a === 'brush' ? 554 : 290 + 80 * Math.sin(p * 24)
     if (sprite && size > 0) ctx.drawImage(sprite, x - size / 2, y - size / 2, size, size)
   }
   function draw(now) {
     const still = reducedMotion()
     const pose = motion.sample(now, state, still)
+    if (pose.meal?.cue && pose.meal.cue !== lastCue) {
+      lastCue = pose.meal.cue
+      onMealCue?.(pose.meal.sound)
+    }
     const outfit = state.sleeping ? { shirt: 'pajamas' } : state.outfit
     ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0)
     ctx.clearRect(0, 0, W, H)
@@ -236,8 +288,7 @@ export function createPet(canvas, state, { onAction, reducedMotion }) {
     requestAnimationFrame(loop)
   }).catch(() => canvas.classList.add('fallback'))
 
-  function point(event) {
-    const b = canvas.getBoundingClientRect()
+  function point(event, b = canvas.getBoundingClientRect()) {
     return { x: (event.clientX - b.left) / b.width * W - X, y: (event.clientY - b.top) / b.height * H - Y }
   }
   const gestures = bindGestures(canvas, {
@@ -246,10 +297,32 @@ export function createPet(canvas, state, { onAction, reducedMotion }) {
     onLook(pos) { motion.look(pos, performance.now()) },
     onStroke(pos) { if (voice === 'idle') motion.stroke(pos) },
   })
+  let trackingFood = false
   return {
     animate,
     cancelGesture: gestures.cancel,
-    anticipate(event) { motion.food(event && point(event)) },
+    prepareFood(id) { prop('food-' + id) },
+    anticipate(event, size) {
+      if (!event) {
+        trackingFood = false
+        return motion.food(null)
+      }
+      if (!headFrame) return null
+      if (!trackingFood) {
+        // A new offering interrupts any previous food still on screen.
+        motion.animate('', null, performance.now())
+        fx.clear()
+        trackingFood = true
+      }
+      const box = canvas.getBoundingClientRect()
+      const pos = point(event, box)
+      const pixel = new DOMPoint((event.clientX - box.left) * canvas.width / box.width,
+        (event.clientY - box.top) * canvas.height / box.height)
+      const { x, y } = pixel.matrixTransform(headFrame.inverse())
+      const near = nearMouth(x, y)
+      motion.food({ ...pos, near })
+      return near ? { x, y, size: size * W / box.width } : null
+    },
     setVoice(value) {
       voice = value
       if (value !== 'idle') { gestures.cancel(); fx.clear() }

@@ -44,7 +44,7 @@
 .tile>i>svg { overflow:hidden; min-height:0; max-height:100% }
 #panel .food-list button { touch-action:pan-x }
 .feed-hint { color:#8c5636; font-size:14px; margin:1px 0 2px; text-align:center }
-.drag-snack { position:fixed; pointer-events:none; width:clamp(68px,9vw,120px); aspect-ratio:1; transform:translate(-50%,-50%); z-index:3; filter:drop-shadow(0 5px 6px #38180e55) }
+.drag-snack { position:fixed; pointer-events:none; aspect-ratio:1; transform:translate(-50%,-50%); z-index:3; filter:drop-shadow(0 5px 6px #38180e55) }
 .tray-open:has(#panel.food) { --floor:min(69%,calc(100% - 286px - var(--b))); --pet:min(48dvh,86vw,calc(100dvh - 376px)) }
 #panel .tabs { display:flex; align-items:stretch; background:#ebcea1; padding:4px; gap:1px; border-radius:20px }
 #panel .tabs button { border-radius:20px; padding:6px 14px; font-size:15px }
@@ -95,13 +95,18 @@
 }
 @media(max-height:630px) and (orientation:landscape) {
   .tray-open .top { visibility:hidden }
-  .tray-open #stage { left:24%; top:84%; width:58vw; max-width:91dvh; height:auto; aspect-ratio:1600/1720 }
+  .tray-open #stage { left:24%; top:84%; width:min(58vw,91dvh); height:min(62.35vw,97.825dvh) }
   #panel.tray { margin:auto 2vw auto auto; width:49vw; max-height:91dvh; overflow-y:auto; border-radius:21px }
   #panel.tray header { padding:6px 12px }
   #panel.tray h2 { font-size:20px }
   #panel.tray .close { width:28px; height:28px; font-size:23px }
   #panel .choices { gap:6px; padding-bottom:6px }
   #panel .tile { width:86px; font-size:13px; gap:2px }
+  /* A horizontal swipe is a feed here. Fit every snack without a scroll strip. */
+  #panel.food .choices { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); overflow:visible; padding:3px 1px 6px; gap:9px 5px }
+  #panel.food .tile { touch-action:none; width:100%; min-width:0; font-size:clamp(10px,1.9vw,14px); gap:3px; padding:5px 0 }
+  #panel.food .tile>i { height:clamp(26px,10dvh,50px) }
+  #panel.food .price { font-size:14px }
   .tile>i { height:43px }
   #panel .tabs button { padding:4px 11px; font-size:13px }
   .purchase { position:static; transform:none; padding:0 0 4px; box-shadow:none; border:none; background:none }

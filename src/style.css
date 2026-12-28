@@ -28,7 +28,7 @@ body { margin:0; overflow:hidden; user-select:none; -webkit-user-select:none; -w
 .night #stage { filter:brightness(.94) saturate(.88) }
 #motes i { position:absolute; display:block; width:5px; height:5px; border-radius:50%; background:#fffdb9; box-shadow:0 0 6px 2px #ffe786ba; animation:drift linear infinite; opacity:0 }
 @keyframes drift { 0% {opacity:0} 50% {opacity:.7} 100% {transform:translate(3vw,-18dvh);opacity:0} }
-#stage { position:absolute; left:50%; top:var(--floor); width:calc(var(--pet) * 1.2862); height:calc(var(--pet) * 1.3826); transform:translate(-50%,-92.675%); transition:width .26s,height .26s,top .26s,filter .5s }
+#stage { position:absolute; left:50%; top:var(--floor); width:calc(var(--pet) * 1.2862); height:calc(var(--pet) * 1.3826); transform:translate(-50%,-92.675%); transition:width .26s,height .26s,top .26s,left .26s,filter .5s }
 #pet, #particles { position:absolute; inset:0; width:100%; height:100%; touch-action:none }
 #pet { cursor:grab; outline-offset:-50px }
 #pet:active { cursor:grabbing }

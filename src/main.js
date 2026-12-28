@@ -25,8 +25,14 @@ let view = '', tab = 'shirt', preview = null, voice = 'idle', cleanupGame
 const display = Object.create(state, {
   outfit: { get: () => preview ? { ...state.outfit, [tab]: preview.id } : state.outfit },
 })
-const pet = createPet($('#pet'), display, { onAction: interact, reducedMotion: () => opts.reduced })
-installFeeding(panel, $('#pet'), pet, id => interact('eat', id))
+const pet = createPet($('#pet'), display, {
+  onAction: interact, reducedMotion: () => opts.reduced,
+  onMealCue(sound) {
+    audio.play(sound)
+    if (sound === 'gulp') particles('heart', 3)
+  },
+})
+installFeeding(panel, $('#pet'), pet, (id, from) => interact('eat', id, from))
 function syncOptions() {
   document.body.classList.toggle('reduced', opts.reduced)
   audio.setSound(opts.sound)
@@ -118,19 +124,30 @@ function feedback(result) {
   }
   return true
 }
-function interact(type, id) {
+function interact(type, id, from) {
   if (state.sleeping) type = 'wake'
   if (type === 'sleep') pet.cancelGesture()
   audio.cancelVoice()
   const result = progress.act(type, id)
+  const full = type === 'eat' && state.hunger === 100
+  if (!result.ok && full) {
+    update()
+    notify(result.message)
+    pet.animate('full')
+    audio.play('full')
+    return
+  }
   if (!feedback(result)) return
   if (view) close()
-  pet.animate(type, id)
+  pet.animate(type, type === 'eat' ? { id, from, full } : id)
+  if (type === 'eat') {
+    notify(result.levelUp ? result.message : full ? 'Nyam! Sekarang aku kenyang.' : result.message, result.levelUp ? 2600 : 1900)
+    return
+  }
   if (type === 'punch') audio.react(id.part, id.side, id.variation)
   else audio.play(({ dance: 'laugh', wave: 'pet', brush: 'wash', toilet: 'wash' })[type] ?? type)
   if (type === 'dance') particles('star')
   if (type === 'wash' || type === 'brush') particles('bubble', 23)
-  if (type === 'eat') particles('heart', 4)
   if (type === 'punch') {
     const reply = {
       head: 'Aduh, kepalaku!', hand: 'Aduh! Tos pelan saja, ya.',
@@ -138,7 +155,7 @@ function interact(type, id) {
     }
     notify(reply[id.part] || result.message, 1150)
   }
-  if (['eat','wash','toilet','brush','dance','wake'].includes(type) && !result.levelUp) notify(result.message)
+  if (['wash','toilet','brush','dance','wake'].includes(type) && !result.levelUp) notify(result.message)
   if (result.levelUp) notify(result.message, 2600)
 }
 
