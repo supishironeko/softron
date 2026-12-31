@@ -146,6 +146,15 @@ const melody = [
   [65, 0, 69, 0, 0, 72, 0, 69], [67, 0, 0, 62, 0, 0, 0, 0],
 ]
 const toHz = midi => 440 * 2 ** ((midi - 69) / 12)
+
+// Twelve beats for one dance. His hips swing every .375 s, so the drum lands on each swing.
+// The melody has two notes per beat. Zero is a rest.
+export const groove = {
+  first: .1875, beat: .375,
+  low: [48, 43, 48, 43, 41, 45, 43, 47, 48, 43, 48, 36],
+  melody: [79, 76, 79, 81, 79, 76, 74, 72, 81, 84, 81, 77, 79, 83, 86, 83, 84, 79, 76, 79, 84, 0, 88, 0],
+}
+const shaker = puff('highpass', 6400, 6400, .045, .02, 0, .003)
 const maxSeconds = 7
 const silenceMessage = 'Aku belum dengar suaramu. Coba bicara lebih dekat, ya!'
 
@@ -406,7 +415,7 @@ function microphoneMessage(error) {
 }
 
 export function createAudio() {
-  let ctx, fxBus, musicBus, musicTimer, voice
+  let ctx, fxBus, musicBus, musicTimer, voice, band
   let ambienceBus, ambienceTimer, scene, sceneKey, place
   let ambient = true
   let style = 'softron'
@@ -503,7 +512,51 @@ export function createAudio() {
 
   const canPlay = () => sound && !voice && !disposed && !page?.hidden
 
+  // Browsers hold audio back until the first tap. Drop older cues instead of playing them all at once.
+  function whenAwake(start) {
+    const resumed = unlock()
+    if (!ctx) return
+    if (!resumed) return start()
+    const asked = performance.now()
+    resumed.then(() => {
+      if (canPlay() && ctx?.state === 'running' && performance.now() - asked < 300) start()
+    })
+  }
+
+  // Bongo, shaker, bass and marimba for the length of one dance. Any other action stops the band.
+  function dance(playing = true) {
+    if (band) {
+      band.gain.setTargetAtTime(0, ctx.currentTime, .03)
+      band = undefined
+      musicBus.gain.cancelScheduledValues?.(ctx.currentTime)
+      mix()
+    }
+    if (!playing || !canPlay()) return
+    whenAwake(() => {
+      const bus = band = ctx.createGain()
+      bus.connect(fxBus)
+      const { first, beat, low, melody } = groove, from = ctx.currentTime
+      // The background tune steps aside.
+      musicBus.gain.setTargetAtTime(0, from, .04)
+      musicBus.gain.setTargetAtTime(music ? 1 : 0, from + first + beat * low.length, .3)
+      for (const [i, note] of low.entries()) {
+        const at = from + first + i * beat, hz = toHz(note)
+        tone(bus, at, hz, hz, .3, 0, .075, 'triangle')
+        for (const part of effects.bongoLow) render(bus, at, part, i % 4 ? .5 : .7)
+        if (i < low.length - 1) for (const part of effects.bongoHigh) render(bus, at + beat / 2, part, .42, i % 2 ? 1.12 : 1)
+        for (const half of [0, .5]) {
+          render(bus, at + half * beat, shaker, half ? 1.3 : .8)
+          const key = melody[i * 2 + half * 2]
+          if (!key) continue
+          tone(bus, at + half * beat, toHz(key), toHz(key), .34, 0, .046)
+          tone(bus, at + half * beat, toHz(key) * 3, toHz(key) * 3, .09, 0, .012)
+        }
+      }
+    })
+  }
+
   function stopReactions() {
+    dance(false)
     lastReaction = -Infinity
     for (const source of activeReactions) {
       source.onended = null
@@ -549,9 +602,7 @@ export function createAudio() {
     const part = name === 'punch' ? 'belly' : name
     if (Object.hasOwn(reactions, part)) return react(part, Math.sign(pan), undefined, { gain, pitch })
     if (!canPlay() || !Object.hasOwn(effects, name)) return
-    const resumed = unlock()
-    if (!ctx) return
-    const start = () => {
+    whenAwake(() => {
       let bus = fxBus
       if (pan && ctx.createStereoPanner) {
         bus = ctx.createStereoPanner()
@@ -559,12 +610,6 @@ export function createAudio() {
         bus.connect(fxBus)
       }
       for (const note of effects[name]) render(bus, ctx.currentTime, note, gain, pitch)
-    }
-    if (!resumed) return start()
-    // Browsers hold audio back until the first tap. Drop older cues instead of playing them all at once.
-    const asked = performance.now()
-    resumed.then(() => {
-      if (canPlay() && ctx?.state === 'running' && performance.now() - asked < 300) start()
     })
   }
 
@@ -812,7 +857,7 @@ export function createAudio() {
   page?.addEventListener('visibilitychange', onVisibility)
 
   return {
-    unlock, play, react, startVoice, stopVoice, replayVoice,
+    unlock, play, react, dance, startVoice, stopVoice, replayVoice,
     setAmbience({ room = 'home', sky = 'day', weather = 'clear' } = {}) {
       place = { room: String(room), sky: String(sky), weather: String(weather) }
       mix()

@@ -279,6 +279,7 @@ function interact(type, id, from) {
   }
   hideEcho()
   audio.cancelVoice()
+  audio.dance(false)
   const result = progress.act(type, id)
   const full = type === 'eat' && state.hunger === 100
   if (!result.ok && full) {
@@ -301,6 +302,7 @@ function interact(type, id, from) {
   }
   else if (type !== 'wash' && type !== 'brush') audio.play(({ dance: 'laugh', wave: 'pet', toilet: 'wash' })[type] ?? type)
   if (type === 'dance') {
+    audio.dance()
     particles('star')
     if (!opts.reduced) sway()
   }
@@ -381,6 +383,7 @@ function play() {
   if (view) close(false)
   hideEcho()
   audio.cancelVoice()
+  audio.dance(false)
   audio.setMusic(false)
   audio.setAmbient(false)
   toys.show(null)

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createAudio, voiceStyles } from '../src/audio.js'
+import { createAudio, groove, voiceStyles } from '../src/audio.js'
+import { createMotion } from '../src/motion.js'
 
 // Stub the native permission prompt, recorder and graph. No microphone or
 // real-time waits are required in CI. Each test owns its voice session.
@@ -516,6 +517,30 @@ test('every new sound is short, bounded and respects mute', async t => {
   for (const name of newSounds) await audio.play(name)
   await audio.play('nothing')
   assert.equal(fake.sources.length, count)
+})
+
+test('the dance groove lands on his hips, stays bounded and stops with the band', async t => {
+  const { audio, fake } = setup(t)
+  const motion = createMotion({ since: 0, random: () => .5 })
+  motion.animate('dance', null, 0)
+  const state = { fun: 80, energy: 70, sleeping: false }
+  for (let i = 1; i < groove.low.length - 1; i++) {
+    const beat = 1000 * (groove.first + i * groove.beat)
+    const [before, on, after] = [beat - 90, beat, beat + 90].map(at => motion.sample(at, state).shift)
+    assert.equal(Math.sign(on), i % 2 ? -1 : 1)
+    assert.ok(Math.abs(on) > Math.abs(before) && Math.abs(on) > Math.abs(after), `beat ${i}: ${before} ${on} ${after}`)
+  }
+  assert.equal(groove.melody.length, groove.low.length * 2)
+
+  audio.dance()
+  const made = fake.sources.length
+  assert.ok(made > 100 && made < 200)
+  assert.ok(fake.sources.every(source => source.stopAt > 0 && source.stopAt < 5.2))
+  audio.dance(false)
+  assert.equal(fake.sources.length, made)
+  audio.setSound(false)
+  audio.dance()
+  assert.equal(fake.sources.length, made)
 })
 
 test('surroundings wait for audio, change smoothly and stop for arcade, mic, mute and hidden tabs', async t => {
