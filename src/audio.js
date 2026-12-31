@@ -32,6 +32,8 @@ const effects = {
   bongoHigh: [thump(420, 272, .028, .19, .16), thump(690, 560, .015, .06, .03), puff('bandpass', 1900, 1600, .024, .1, 0, .001, 1.2)],
   squeak: [[880, 1520, .09, 0, .06], [1520, 980, .12, .085, .048]],
   thunder: [puff('lowpass', 260, 60, 2, .26, 0, .1), puff('lowpass', 620, 90, .9, .12, .16, .05), [62, 38, 1.5, .05, .07]],
+  // A firework far away: the boom, then its crackle.
+  burst: [thump(128, 46, .13, .42, .1), puff('lowpass', 820, 110, .6, .09, 0, .006), puff('bandpass', 3900, 2500, .62, .032, .16, .1)],
   drip: [thump(720, 1560, .05, .1, .07), thump(980, 1900, .03, .06, .022, .09)],
   swish: [puff('bandpass', 550, 2700, .2, .1, 0, .09, 1.4)],
   rumble: [[96, 66, .32, 0, .09, 'triangle'], [118, 78, .27, .24, .08, 'triangle'], puff('lowpass', 280, 170, .55, .07, 0, .15)],
@@ -155,6 +157,8 @@ function tone(bus, time, start, end, duration, delay, gain, type = 'sine') {
   osc.type = type
   osc.frequency.setValueAtTime(start, at)
   osc.frequency.exponentialRampToValueAtTime(end, at + duration)
+  // Silent until the note begins. A source may start a frame before its envelope does.
+  env.gain.value = 0
   env.gain.setValueAtTime(0, at)
   env.gain.linearRampToValueAtTime(gain, at + .009)
   env.gain.exponentialRampToValueAtTime(.0001, at + duration)
@@ -192,6 +196,7 @@ function render(bus, time, part, gain = 1, pitch = 1) {
   const ctx = bus.context
   const at = time + part.delay
   const env = ctx.createGain()
+  env.gain.value = 0
   env.gain.setValueAtTime(0, at)
   env.gain.linearRampToValueAtTime(part.gain * gain, at + (part.attack ?? .004))
   env.gain.exponentialRampToValueAtTime(.0001, at + part.duration)
@@ -544,15 +549,23 @@ export function createAudio() {
     const part = name === 'punch' ? 'belly' : name
     if (Object.hasOwn(reactions, part)) return react(part, Math.sign(pan), undefined, { gain, pitch })
     if (!canPlay() || !Object.hasOwn(effects, name)) return
-    unlock()
+    const resumed = unlock()
     if (!ctx) return
-    let bus = fxBus
-    if (pan && ctx.createStereoPanner) {
-      bus = ctx.createStereoPanner()
-      bus.pan.value = pan
-      bus.connect(fxBus)
+    const start = () => {
+      let bus = fxBus
+      if (pan && ctx.createStereoPanner) {
+        bus = ctx.createStereoPanner()
+        bus.pan.value = pan
+        bus.connect(fxBus)
+      }
+      for (const note of effects[name]) render(bus, ctx.currentTime, note, gain, pitch)
     }
-    for (const note of effects[name]) render(bus, ctx.currentTime, note, gain, pitch)
+    if (!resumed) return start()
+    // Browsers hold audio back until the first tap. Drop older cues instead of playing them all at once.
+    const asked = performance.now()
+    resumed.then(() => {
+      if (canPlay() && ctx?.state === 'running' && performance.now() - asked < 300) start()
+    })
   }
 
   function releaseMic(session) {

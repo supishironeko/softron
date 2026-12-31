@@ -14,6 +14,8 @@ export const stats = [
 ]
 const draw = name => `<i class="art">${icon(name)}</i>`
 const number = value => value.toLocaleString('id-ID')
+// Only phones and tablets with a vibration motor get the switch.
+const canBuzz = () => 'vibrate' in navigator && matchMedia('(pointer: coarse)').matches
 const price = amount => `<span class="price">${draw('coin')} ${number(amount)}</span>`
 const actionButton = ([action, label, symbol = action]) =>
   `<button class="act ${action}" data-action="${action}"><span class="orb">${draw(symbol)}</span><b>${label}</b></button>`
@@ -134,7 +136,7 @@ export function panelContent(view, state, options, tab, preview) {
         return `${tip('Main dan selesaikan misi untuk mengumpulkan koin. Setiap naik level, kamu dapat 50 koin lagi!')}
           <div class="links">${go('daily','Hadiah harian') + go('quest','Misi harian') + go('play','Main')}</div>`
       case 'settings':
-        return `<div class="settings-list">${[['sound','Efek suara'], ['music','Musik latar'], ['reduced','Kurangi gerakan']].map(([key, text]) =>
+        return `<div class="settings-list">${[['sound','Efek suara'], ['music','Musik latar'], ...canBuzz() ? [['haptics','Getaran']] : [], ['reduced','Kurangi gerakan']].map(([key, text]) =>
           `<button data-switch="${key}" role="switch" aria-checked="${options[key]}">${text}<i></i></button>`).join('')}</div>
           <div class="voice-picker"><b id="voice-label">Suara tiruan</b><div class="tabs" role="group" aria-labelledby="voice-label">${voiceStyles.map(({ id, label }) =>
             `<button data-voice-style="${id}" aria-pressed="${id === options.voiceStyle}">${label}</button>`).join('')}</div></div>

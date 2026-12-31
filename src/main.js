@@ -19,7 +19,7 @@ const progress = createProgress()
 const { state } = progress
 const audio = createAudio()
 const opts = { sound: true, music: false, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
-  sawWardrobe: false, voiceStyle: 'softron' }
+  haptics: true, sawWardrobe: false, voiceStyle: 'softron' }
 const prefsKey = 'softron.options.v1'
 try {
   const stored = JSON.parse(localStorage.getItem(prefsKey))
@@ -73,8 +73,14 @@ function syncOptions() {
   audio.setMusic(opts.music)
 }
 syncOptions()
+// A short buzz on phones when something touches him or bursts.
+const buzzes = { punch: 22, header: 13, kick: 17, pop: 26, bongoLow: 15, bongoHigh: 8, thunder: [16, 70, 28] }
+function buzz(name) {
+  if (opts.haptics && buzzes[name] && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(buzzes[name])
+}
 function effect(name, detail) {
   audio.play(name, detail)
+  buzz(name)
   // Thunder startles him, wherever he is standing.
   if (name === 'thunder' && !view && !home.dataset.playing) {
     setTimeout(() => pet.react('startle', { side: Math.random() < .5 ? -1 : 1, power: 1 }), 260)
@@ -90,6 +96,9 @@ world = createWorld(home, {
     Object.assign(scene, { sky, weather })
     audio.setAmbience(scene)
     pet.light(light)
+  },
+  onBurst(x, y) {
+    if (!view && !cleanupGame && voice === 'idle' && !home.dataset.playing) pet.lookAt(x, y)
   },
   onRoom(room, byUser) {
     scene.room = room
@@ -286,7 +295,10 @@ function interact(type, id, from) {
     notify(result.levelUp ? result.message : full ? 'Nyam! Sekarang aku kenyang.' : result.message, result.levelUp ? 2600 : 1900)
     return
   }
-  if (type === 'punch') audio.react(id.part, id.side, id.variation)
+  if (type === 'punch') {
+    audio.react(id.part, id.side, id.variation)
+    buzz('punch')
+  }
   else if (type !== 'wash' && type !== 'brush') audio.play(({ dance: 'laugh', wave: 'pet', toilet: 'wash' })[type] ?? type)
   if (type === 'dance') {
     particles('star')
@@ -548,6 +560,17 @@ function needHint() {
   const key = Object.keys(needs).sort((a, b) => state[a] - state[b])[0]
   if (state[key] < 25) notify(needs[key], 3500)
 }
+// Welcome returning players in step with their clock.
+function hello() {
+  if (!opts.sawWardrobe || view || cleanupGame || voice !== 'idle' || state.sleeping || home.dataset.playing) return
+  if (!$('#toast').hidden || $('#pet').dataset.action !== 'idle') return
+  const hour = new Date().getHours()
+  notify(hour < 4 ? 'Belum tidur? Aku temani, ya.' : hour < 11 ? 'Selamat pagi! Hari ini main apa?'
+    : hour < 15 ? 'Selamat siang! Aku kangen.' : hour < 19 ? 'Selamat sore! Senang kamu datang.'
+      : 'Selamat malam! Main sebentar, yuk.', 2600)
+  pet.animate('wave')
+}
+setTimeout(hello, 1300)
 function furHint() {
   if (opts.sawWardrobe || state.outfit.fur !== 'brown' || view || cleanupGame || voice !== 'idle' || state.sleeping || home.dataset.playing) return
   if (!$('#toast').hidden) return setTimeout(furHint, 1500)

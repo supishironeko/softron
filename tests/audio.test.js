@@ -271,6 +271,24 @@ test('a suspended context can resume without playing stale reactions', async t =
   assert.equal(clips.length, 1)
 })
 
+test('cues from before the first tap are dropped instead of piling up', async t => {
+  const { audio, fake } = setup(t)
+  audio.unlock()
+  fake.context.state = 'suspended'
+  const resume = Promise.withResolvers()
+  fake.context.resume = () => resume.promise
+  const before = fake.sources.length
+  audio.play('sneeze')
+  audio.play('swish')
+  fake.now += 4000
+  audio.play('tap')
+  assert.equal(fake.sources.length, before)
+  fake.context.state = 'running'
+  resume.resolve()
+  await new Promise(setImmediate)
+  assert.equal(fake.sources.length, before + 1)
+})
+
 test('a live reaction cannot bleed into recording or restart after unmuting', async t => {
   const { audio, clips, start, page } = setup(t)
   await audio.react('hand', -1)

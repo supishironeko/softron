@@ -80,9 +80,11 @@ function clipWindow(ctx, { x, y, w, h }) {
 }
 
 const chance = n => { const s = Math.sin(n * 78.233) * 43758.5453; return s - Math.floor(s) }
+// Returns the newest burst, so that he can hear it and look up.
 function fireworks(ctx, frame, t, outdoors) {
   const { x, y, w } = frame, h = outdoors ? frame.h * .5 : frame.h
   const reach = Math.min(w, h) * .5
+  let latest = null
   ctx.save()
   if (!outdoors) clipWindow(ctx, frame)
   ctx.globalCompositeOperation = 'lighter'
@@ -101,6 +103,8 @@ function fireworks(ctx, frame, t, outdoors) {
       ctx.stroke()
       continue
     }
+    const age = (p - .2) * period
+    if (!latest || age < latest.age) latest = { id: n, age, x: cx, y: cy }
     const q = (p - .2) / .8, spread = reach * (.7 + .3 * chance(n + 7)) * (1 - (1 - q) ** 3.4), fade = 1 - q * q
     if (q < .5) {
       const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, reach)
@@ -122,6 +126,7 @@ function fireworks(ctx, frame, t, outdoors) {
     }
   }
   ctx.restore()
+  return latest
 }
 
 function rain(ctx, frame, t, outdoors, flash) {
@@ -231,7 +236,7 @@ function roomNav() {
 }
 
 export function createWorld(home, {
-  reduced = () => false, sound, onRoom, onSky, hitAt, now = () => new Date(), weather,
+  reduced = () => false, sound, onRoom, onSky, onBurst, hitAt, now = () => new Date(), weather,
 } = {}) {
   const day = home.querySelector('.room')
   const night = home.querySelector('.moonlight')
@@ -253,7 +258,7 @@ export function createWorld(home, {
   let room = 'home', requested = room, image = null, revision = 0
   let paused = false, sleeping = false, swipe = null, animations = []
   let sky, conditions, light, clock, party = false
-  let width, height, aperture, frame, lastPaint = 0, elapsed = 0, storm = 0
+  let width, height, aperture, frame, lastPaint = 0, elapsed = 0, storm = 0, lastBurst = 0, quietUntil = 3
   let lookX = 0, lookY = 0, shift = '', tilt
 
   function updateSky() {
@@ -443,7 +448,16 @@ export function createWorld(home, {
     parallax(`${dx}px ${dy}px`)
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     if (animations.length) return
-    if (party) fireworks(ctx, aperture, elapsed, room === 'garden')
+    if (party) {
+      const burst = fireworks(ctx, aperture, elapsed, room === 'garden')
+      if (burst && burst.id !== lastBurst && burst.age < .15 && elapsed > quietUntil) {
+        lastBurst = burst.id
+        quietUntil = elapsed + 2.2 + Math.random() * 2.6
+        const x = burst.x / canvas.width, box = home.getBoundingClientRect()
+        sound?.('burst', { gain: .6, pan: x * 1.4 - .7 })
+        onBurst?.(box.left + x * box.width, box.top + burst.y / canvas.height * box.height)
+      }
+    }
     if (!wet) return wildlife(ctx, elapsed, sky === 'night', room === 'garden')
     // A single slow pulse, followed by a distant rumble.
     const p = (elapsed - storm) / .8
