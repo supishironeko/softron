@@ -12,9 +12,48 @@ export const GAME_IDS = {
   BANANA: 'tangkap-pisang',
   JUNGLE: 'lompat-rimba',
   MEMORY: 'memori-buah',
+  VINE: 'ayun-liana',
+  TOSS: 'lempar-pisang',
+  BONGO: 'irama-bongo',
 };
 
 export const GAME_CATALOG = [
+  {
+    id: GAME_IDS.VINE,
+    name: 'Ayun Liana',
+    subtitle: 'Berayun dari liana ke liana dan kumpulkan pisang hutan!',
+    tag: 'Fisika Bandul',
+    accent: 'leaf',
+    rules: [
+      'Tahan layar, klik, atau tahan Spasi untuk memegang liana terdekat.',
+      'Lepas di ujung ayunan ke depan supaya Softron meluncur jauh dengan momentum.',
+      'Kumpulkan pisang di udara dan jaga 3 hati selama 60 detik!',
+    ],
+  },
+  {
+    id: GAME_IDS.TOSS,
+    name: 'Lempar Pisang',
+    subtitle: 'Tarik seperti ketapel, baca angin, dan masukkan ke keranjang!',
+    tag: 'Bidik & Pantul',
+    accent: 'honey',
+    rules: [
+      'Tarik ke belakang di layar untuk mengatur arah dan tenaga lemparan.',
+      'Perhatikan garis titik lintasan dan arah angin yang terus berubah.',
+      'Pantulkan ke ranting kayu untuk bonus poin, kumpulkan skor selama 60 detik!',
+    ],
+  },
+  {
+    id: GAME_IDS.BONGO,
+    name: 'Irama Bongo',
+    subtitle: 'Pukul tiga gendang mengikuti irama musik pulau bersama Softron!',
+    tag: 'Ritme Musik',
+    accent: 'coral',
+    rules: [
+      'Ketuk 3 gendang (atau tekan ◀ ▼ ▶ / A S D) tepat saat not menyentuh cincin.',
+      'Ketukan Pas dan Bagus membangun kombo tinggi dan membuat Softron menari.',
+      'Tetap lancar dimainkan walau suara dibisukan!',
+    ],
+  },
   {
     id: GAME_IDS.BANANA,
     name: 'Tangkap Pisang',
@@ -24,7 +63,7 @@ export const GAME_CATALOG = [
     rules: [
       'Geser Softron dengan jari, mouse, atau tombol panah kiri/kanan.',
       'Tangkap pisang & buah tropis untuk rangkai kombo tinggi.',
-      'Hindari kelapa keras & buah berduri — kamu punya 3 hati & 60 detik!',
+      'Hindari kelapa keras & buah berduri, kamu punya 3 hati & 60 detik!',
     ],
   },
   {
@@ -47,18 +86,18 @@ export const GAME_CATALOG = [
     accent: 'coral',
     rules: [
       'Ingat posisi buah saat intip singkat di awal ronde.',
-      'Buka dua kartu yang sama — pasangan beruntun memberi bonus kombo!',
+      'Buka dua kartu yang sama, pasangan beruntun memberi bonus kombo!',
       'Klik, ketuk, atau pakai tombol panah + Spasi sebelum waktu habis.',
     ],
   },
 ];
 
 function createEmptyRecords() {
-  return {
-    [GAME_IDS.BANANA]: { bestScore: 0, plays: 0, bestStars: 0 },
-    [GAME_IDS.JUNGLE]: { bestScore: 0, plays: 0, bestStars: 0 },
-    [GAME_IDS.MEMORY]: { bestScore: 0, plays: 0, bestStars: 0 },
-  };
+  const rec = {};
+  for (const id of Object.values(GAME_IDS)) {
+    rec[id] = { bestScore: 0, plays: 0, bestStars: 0 };
+  }
+  return rec;
 }
 
 export function loadRecords() {
@@ -130,17 +169,23 @@ export function computeRoundReward(gameId, rawScore, stars = 0) {
   let xpRatio = 0;
 
   if (gameId === GAME_IDS.BANANA) {
-    // 500+ poin mendekati hadiah penuh
     coinRatio = Math.min(1, 0.14 + score / 520);
     xpRatio = Math.min(1, 0.18 + score / 480);
   } else if (gameId === GAME_IDS.JUNGLE) {
-    // 650+ poin mendekati hadiah penuh
     coinRatio = Math.min(1, 0.14 + score / 680);
     xpRatio = Math.min(1, 0.18 + score / 620);
   } else if (gameId === GAME_IDS.MEMORY) {
-    // 900+ poin mendekati hadiah penuh
     coinRatio = Math.min(1, 0.16 + score / 950);
     xpRatio = Math.min(1, 0.2 + score / 880);
+  } else if (gameId === GAME_IDS.VINE) {
+    coinRatio = Math.min(1, 0.15 + score / 540);
+    xpRatio = Math.min(1, 0.18 + score / 500);
+  } else if (gameId === GAME_IDS.TOSS) {
+    coinRatio = Math.min(1, 0.15 + score / 500);
+    xpRatio = Math.min(1, 0.18 + score / 460);
+  } else if (gameId === GAME_IDS.BONGO) {
+    coinRatio = Math.min(1, 0.15 + score / 5200);
+    xpRatio = Math.min(1, 0.18 + score / 4800);
   } else {
     coinRatio = Math.min(1, 0.15 + score / 600);
     xpRatio = Math.min(1, 0.2 + score / 550);

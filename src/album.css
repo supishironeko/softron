@@ -1,0 +1,26 @@
+.album-book { width:100%; display:flex; flex-direction:column; gap:12px }
+.album-book .album-total { display:flex; flex-direction:column; gap:6px; padding:10px 14px; text-align:center; background:#fffefa; border:2px solid #eedbb3; border-radius:19px }
+.album-book .album-total strong { font:800 20px/1.1 'Baloo 2',sans-serif }
+.album-book small { color:#9a5a2b; font:700 12px/1.25 Nunito,sans-serif }
+.album-book .album-bar { display:block; width:100%; height:10px; overflow:hidden; background:#efe0c5; border-radius:10px }
+.album-book .album-bar>span { display:block; height:100%; border-radius:10px; background:linear-gradient(90deg,#ffc237,#ff9820) }
+.album-book .album-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:11px 8px; margin:0; padding:2px 0 6px; list-style:none }
+.album-book .album-card { position:relative; display:flex; flex-direction:column; align-items:center; gap:4px; min-width:0; padding:9px 5px 8px; text-align:center; overflow-wrap:anywhere; border-radius:19px; border:2px dashed #e2c590; background:#fbf0d6 }
+.album-book .album-card strong { font:800 14px/1.08 'Baloo 2',sans-serif; overflow-wrap:normal }
+.album-book .album-badge { display:grid; place-items:center; width:58px; height:58px; padding:9px; border-radius:50% }
+.album-book .album-foot { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:3px; width:100%; margin-top:auto; padding-top:3px }
+.album-book .album-count, .album-book .album-mine { font:800 12px/1 Nunito,sans-serif; color:#8a5a35 }
+.album-book .locked .album-badge { background:#efdfbc }
+.album-book .locked .album-badge .art { filter:brightness(0); opacity:.2 }
+.album-book .owned { border:2px solid #f0cf8d; background:#fffdf5; box-shadow:0 3px #e0b36c }
+.album-book .owned .album-badge { border:4px solid #fff; background:radial-gradient(circle at 35% 30%,#fff6c4,#ffcf62); box-shadow:0 2px 6px #7a3a1240; transform:rotate(-7deg) }
+.album-book .owned:nth-child(even) .album-badge { transform:rotate(6deg); background:radial-gradient(circle at 35% 30%,#e2fff4,#7fe0c6) }
+.album-book .owned .album-mine { color:#0d7844; padding:4px 9px; border-radius:20px; background:#d1f6cc }
+.album-book .ready { border:2px solid #ffac1f; background:linear-gradient(#fff9d6,#ffe694); box-shadow:0 3px #d78820; overflow:hidden }
+.album-book .ready .album-badge { border:4px solid #fff; background:radial-gradient(circle at 35% 30%,#fff,#ffd964); box-shadow:0 0 0 3px #ffb52e66; animation:album-bob 1.5s ease-in-out infinite }
+.album-book .ready::after { content:''; position:absolute; top:-20%; bottom:-20%; left:0; width:35%; pointer-events:none; background:linear-gradient(90deg,transparent,#ffffffb0,transparent); transform:translateX(-160%) skewX(-18deg); animation:album-shine 2.4s ease-in-out infinite }
+#panel .album-book .album-claim { display:inline-flex; align-items:center; justify-content:center; gap:4px; width:100%; min-height:44px; padding:6px 8px; color:#fff; border:0; border-radius:15px; font:800 17px/1 'Baloo 2',sans-serif; background:linear-gradient(#28cdb1,#08ac94); box-shadow:inset 0 2px #77ebd9,0 3px #08786d; cursor:pointer }
+#panel .album-claim .art { width:23px }
+@keyframes album-shine { 0%,45% { transform:translateX(-160%) skewX(-18deg) } 85%,100% { transform:translateX(420%) skewX(-18deg) } }
+@keyframes album-bob { 50% { transform:translateY(-3px) rotate(5deg) } }
+@media (prefers-reduced-motion:reduce) { .album-book .ready .album-badge, .album-book .ready::after { animation:none } }

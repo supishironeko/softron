@@ -149,6 +149,15 @@ const art = {
     dot(23.5, 45.5, 2.8, '#ff9c3b')
   ),
 
+  album: tilt(-7,
+    box(12, 9, 45, 50, 6, '#fff7dc', '#c46b2f', 2) +
+    box(8, 5, 45, 51, 7, 'teal', '#0b5c5c') +
+    path('M15 5H18V56H15Q8 56 8 49V12Q8 5 15 5Z', '#0a8478') +
+    line('M23 11H46', '#c8ffe9', 2.6) +
+    `<g transform="translate(20 17) scale(.44)">${path(starShape, 'gold', brown, 5)}</g>` +
+    line('M27 50H42', '#c8ffe9', 2.6) + dot(12.7, 17, 1.8, '#c8ffe9') + dot(12.7, 44, 1.8, '#c8ffe9')
+  ),
+
   camera: tilt(-6,
     box(10, 12, 11, 9, 3, 'red', navy, 2.5) +
     path('M23 20L26 12Q27 9 30 9H41Q44 9 45 12L48 20Z', 'steel', navy) +

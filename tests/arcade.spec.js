@@ -4,9 +4,16 @@ const progress = page =>
   page.evaluate(() => JSON.parse(localStorage.getItem('softron.progress.v1')))
 const play = page => page.getByRole('button', { name: 'Main', exact: true })
 
-async function start(page, game) {
+async function openArcade(page) {
   await page.goto('./')
   await play(page).click()
+  await page.getByRole('button', { name: /^Taman Bermain/ }).click()
+  const hub = page.getByRole('region', { name: 'Taman Bermain Softron' })
+  await expect(hub).toBeVisible()
+}
+
+async function start(page, game) {
+  await openArcade(page)
   const card = page.getByRole('article').filter({ hasText: game })
   await card.getByRole('button', { name: 'Mainkan!' }).click()
   const rules = page.getByRole('dialog', { name: 'Aturan ' + game })
@@ -33,9 +40,51 @@ test('Tangkap Pisang menerima input, jeda, lanjut dan keluar tanpa hadiah', asyn
   await expect(page.locator('[data-hud-metrics]')).toContainText('⏱ 60')
   await page.getByRole('button', { name: 'Kembali ke pilih permainan' }).click()
   await expect(page.getByText('0 Ronde Selesai')).toBeVisible()
+  await expect(page.getByText('0 / 18 Bintang Pulau')).toBeVisible()
   await page.getByRole('button', { name: 'Kembali ke Rumah' }).click()
   await checkHome(page)
   expect((await progress(page)).quests.find(q => q.id === 'game').progress).toBe(0)
+})
+
+test('Tiga gim baru (Ayun Liana, Lempar Pisang, Irama Bongo) berjalan lancar tanpa galat', async ({ page }) => {
+  await openArcade(page)
+  await expect(page.getByRole('article')).toHaveCount(6)
+
+  // 1. Ayun Liana
+  const vineCard = page.getByRole('article').filter({ hasText: 'Ayun Liana' })
+  await vineCard.getByRole('button', { name: 'Mainkan!' }).click()
+  await page.getByRole('button', { name: 'Mulai Main!' }).click()
+  await expect(page.getByLabel('Arena permainan Ayun Liana')).toBeVisible()
+  await page.keyboard.down('Space')
+  await page.waitForTimeout(350)
+  await page.keyboard.up('Space')
+  await expect(page.locator('[data-hud-metrics]')).toContainText(/⏱ 5\d/)
+  await page.getByRole('button', { name: 'Kembali ke pilih permainan' }).click()
+
+  // 2. Lempar Pisang
+  const tossCard = page.getByRole('article').filter({ hasText: 'Lempar Pisang' })
+  await tossCard.getByRole('button', { name: 'Mainkan!' }).click()
+  await page.getByRole('button', { name: 'Mulai Main!' }).click()
+  await expect(page.getByLabel('Arena permainan Lempar Pisang')).toBeVisible()
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Space')
+  await expect(page.locator('[data-hud-metrics]')).toContainText(/⏱ 5\d/)
+  await page.getByRole('button', { name: 'Kembali ke pilih permainan' }).click()
+
+  // 3. Irama Bongo (termasuk saat suara dibisukan)
+  const bongoCard = page.getByRole('article').filter({ hasText: 'Irama Bongo' })
+  await bongoCard.getByRole('button', { name: 'Mainkan!' }).click()
+  await page.getByRole('button', { name: 'Mulai Main!' }).click()
+  await expect(page.getByLabel('Arena permainan Irama Bongo')).toBeVisible()
+  await page.getByRole('button', { name: 'Atur suara' }).click()
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('[data-hud-metrics]')).toContainText(/⏱ 5\d/)
+  await page.getByRole('button', { name: 'Kembali ke pilih permainan' }).click()
+
+  await page.getByRole('button', { name: 'Kembali ke Rumah' }).click()
+  await checkHome(page)
 })
 
 test.describe('Layar sentuh', () => {

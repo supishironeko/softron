@@ -1,4 +1,5 @@
 import { createGroom } from './groom.js'
+import { createIdle } from './idle.js'
 import { createMeal } from './meal.js'
 import { reflexDuration, sampleReflex } from './reflex.js'
 import { createSleep, createWake, sampleDrowsy, sampleMoodIdle, sampleSleeping } from './rest.js'
@@ -6,13 +7,15 @@ import { createSleep, createWake, sampleDrowsy, sampleMoodIdle, sampleSleeping }
 const durations = {
   pet: 1.35, poke: .82, jump: 1.18, full: 1.55, wash: 2.3, sleep: 1.85,
   wake: 1.65, dance: 4.5, toilet: 2, brush: 2.2, dress: 1.05, wave: 1.78, reward: 1.45,
+  header: .74, kick: .92, catch: 1.02, cheer: 1.9, drum: .46, startle: 1.2, dizzy: 4.1,
 }
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 const smooth = x => clamp(x) ** 2 * (3 - 2 * clamp(x))
 const { PI, sin } = Math
 const follow = (x, target, dt, lag) => target + (x - target) * Math.exp(-dt / lag)
 const joints = ['headX','headY','headTilt','chestX','chestY','chestTilt','leftArm','rightArm',
-  'leftWrist','rightWrist','fold','leftCurl','rightCurl','leftLeg','rightLeg','leftLift','rightLift','tail','height','shift']
+  'leftWrist','rightWrist','fold','leftCurl','rightCurl','leftLeg','rightLeg','leftLift','rightLift','tail','height','shift',
+  'yaw','pitch','puff']
 
 // Time-based, so that easing has the same feel at 20 and 120 frames per second.
 export function createMotion({ random = Math.random, since = performance.now() } = {}) {
@@ -20,6 +23,8 @@ export function createMotion({ random = Math.random, since = performance.now() }
   let meal, groom, restAnim, liveGroom, stroke, look, lookAt = -Infinity, food, volume = 0, voice = 'idle'
   let eyeX = 0, eyeY = 0, turn = 0, nod = 0, talk = 0, listen = 0, touch = 0
   let caress = 0, blinkAt = since + 2400, secondBlink = false
+  let stance = '', brace = 0
+  const idle = createIdle({ random })
   function animate(name, detail, now) {
     previous = last
     action = name
@@ -27,6 +32,7 @@ export function createMotion({ random = Math.random, since = performance.now() }
     contact = detail
     meal = name === 'eat' ? createMeal(detail) : null
     groom = name === 'wash' || name === 'brush' ? createGroom({ mode: name, ...(detail || {}) }) : null
+    idle.reset()
     restAnim = name === 'sleep' ? createSleep() : name === 'wake' ? createWake(detail || {}) : null
     liveGroom = null
     duration = name === 'punch' ? reflexDuration(detail.part, detail.variation)
@@ -48,7 +54,9 @@ export function createMotion({ random = Math.random, since = performance.now() }
     const drowsy = !sleeping && !a && !food && !liveGroom && !stroke && voice === 'idle'
       ? sampleDrowsy(t, state.energy, reduced) : null
     const moodIdle = !sleeping && !a && !food && !liveGroom && !stroke && voice === 'idle' && !drowsy
-      ? sampleMoodIdle(t, state, reduced) : null
+      && !stance ? sampleMoodIdle(t, state, reduced) : null
+    const calm = !stance && !reduced && !sleeping && !a && !food && !liveGroom && !stroke && voice === 'idle' && !drowsy
+    const pastime = idle.sample(now, calm, now - lookAt < 2800, state.fun < 25 ? 'low' : '')
     const rest = sleeping ? (sleepFrame ? sleepFrame.rest : 1) : (wakeFrame ? wakeFrame.rest : 0)
     const breathe = sin(t * (sleeping ? 1.55 : drowsy ? 1.9 : 2.45)) + .17 * sin(t * (sleeping ? 3.1 : 4.7))
     const reflex = a === 'punch' ? sampleReflex(contact.part, side, age, contact.variation) : null
@@ -71,6 +79,7 @@ export function createMotion({ random = Math.random, since = performance.now() }
     turn = follow(turn, moving ? x : 0, dt, .19)
     nod = follow(nod, moving ? y : 0, dt, .21)
     touch = follow(touch, stroke ? 1 : 0, dt, .11)
+    brace = follow(brace, stance === 'bongo' && !sleeping && voice === 'idle' ? 1 : 0, dt, .13)
     listen = follow(listen, voice === 'recording' || voice === 'requesting' ? 1 : 0, dt, .18)
     const level = voice === 'playing' ? volume : 0
     talk = follow(talk, level, dt, level > talk ? .026 : .071)
@@ -93,10 +102,16 @@ export function createMotion({ random = Math.random, since = performance.now() }
       tail: slumber ? slumber.tail : (sin(t * 1.85) * .087 + .025 * sin(t * 3.22)) * (drowsy ? drowsy.tailScale : 1),
       face: 'happy', eyeX, eyeY, blink: 0, speech: voice === 'playing' ? talk : null,
       brow: .17 * sin(t * 1.9) + .36 * listen + .28 * Math.abs(eyeX),
+      // The head turns in depth. A slow drift keeps the face alive between glances.
+      yaw: turn * .92 + (sleeping ? 0 : .13 * sin(t * .53) + .07 * sin(t * 1.19)),
+      pitch: nod * .72 + rest * .42 + (sleeping ? 0 : .06 * sin(t * .71 + 1)) - .05 * breathe,
+      puff: talk * .55, swell: breathe, cue: null,
     }
     if (reflex) {
       for (const k of joints) pose[k] += reflex[k] || 0
       pose.face = reflex.face
+      pose.yaw += clamp(reflex.headX / 34, -1, 1) * .8
+      pose.pitch += clamp(reflex.headY / 26, -1, 1) * .5
       // Hands settle after the shoulder. The supporting hand stays quieter.
       const jerk = sin(age * 22) * Math.exp(-age * 3.8)
       pose.leftWrist += .28 * reflex.leftArm + (side < 0 ? .43 : .2) * jerk
@@ -118,6 +133,7 @@ export function createMotion({ random = Math.random, since = performance.now() }
       pose.chestX -= side * 17 * wave
       pose.headTilt += side * .12 * wave
       pose.brow += .8 * wave
+      pose.yaw += side * .34 * wave
       pose.face = shy ? 'smile' : p > .34 && p < .53 ? 'laugh' : 'happy'
     } else if (a === 'pet' || touch > .03) {
       const pressure = Math.max(wave, touch)
@@ -130,6 +146,9 @@ export function createMotion({ random = Math.random, since = performance.now() }
       pose.leftArm += pressure * (lean < 0 ? .42 : .2)
       pose.rightArm += pressure * (lean > 0 ? .42 : .2)
       pose.tail += .2 * pressure * sin(t * 7)
+      pose.yaw += lean * .42 * pressure
+      pose.pitch += .22 * pressure
+      pose.puff += .5 * pressure
     } else if (a === 'poke') {
       pose.face = p < .48 ? 'gasp' : 'laugh'
       pose.headTilt -= .12 * side * wave
@@ -151,7 +170,107 @@ export function createMotion({ random = Math.random, since = performance.now() }
       pose.leftLeg += .31 * loft
       pose.rightLeg += .42 * loft
       pose.tail += .17 * ripple
+      pose.pitch += .5 * squat - .45 * loft
+      pose.puff += .5 * loft
       pose.face = loft > .28 ? 'laugh' : p < .145 ? 'smile' : 'happy'
+    } else if (a === 'header') {
+      // Meet the ball with the crown, then let the neck absorb it.
+      const hop = sin(PI * clamp(p / .62)), recoil = Math.exp(-age * 8) * sin(age * 27)
+      pose.height = 52 * hop * (contact?.power ?? .7)
+      pose.headY += 21 * recoil - 7 * hop
+      pose.headTilt += side * (.1 * hop + .06 * recoil)
+      pose.chestY += 9 * recoil
+      pose.pitch += .5 * recoil - .5 * hop
+      pose.yaw += side * .4 * hop
+      pose.leftArm += .62 * hop
+      pose.rightArm += .62 * hop
+      pose.leftLeg += .16 * hop
+      pose.rightLeg += .16 * hop
+      pose.puff += .6 * hop
+      pose.face = p < .16 ? 'wince' : 'laugh'
+    } else if (a === 'kick') {
+      const swing = sin(PI * clamp(p / .58)), leg = side < 0 ? 'left' : 'right'
+      pose[leg + 'Lift'] += 62 * swing
+      pose[leg + 'Leg'] += .5 * swing
+      pose.chestX -= side * 21 * swing
+      pose.chestTilt -= side * .05 * swing
+      pose.leftArm += (side < 0 ? .3 : .72) * swing
+      pose.rightArm += (side < 0 ? .72 : .3) * swing
+      pose.yaw += side * .5 * wave
+      pose.pitch += .45 * swing
+      pose.tail -= side * .1 * swing
+      pose.face = p < .3 ? 'smile' : 'laugh'
+    } else if (a === 'catch') {
+      const grab = smooth(p / .12) * smooth((.42 - p) / .1), fling = sin(PI * clamp((p - .32) / .46))
+      const arm = side < 0 ? 'left' : 'right'
+      pose[arm + 'Arm'] += .34 * grab + 1.18 * fling
+      pose[arm + 'Curl'] += .62 * grab - .18 * fling
+      pose[arm + 'Wrist'] += .3 * fling
+      pose.chestX += side * (15 * grab - 17 * fling)
+      pose.headTilt += side * .07 * wave
+      pose.yaw += side * .55 * wave
+      pose.brow += .5 * grab
+      pose.face = p < .34 ? 'gasp' : 'laugh'
+    } else if (a === 'drum') {
+      // The palm lands with the sound, rebounds above the skin, then hovers.
+      const hit = Math.exp(-age * 8.5) * Math.cos(age * 13.5) * (.75 + .4 * (contact?.power ?? .7))
+      const arm = side < 0 ? 'left' : 'right', other = side < 0 ? 'right' : 'left'
+      pose[arm + 'Arm'] -= .56 * hit
+      pose[arm + 'Wrist'] -= .3 * hit
+      pose[other + 'Arm'] += .13 * wave
+      pose.chestY += 12 * hit
+      pose.headY += 11 * hit
+      pose.headTilt += side * .085 * wave
+      pose.yaw += side * .36 * wave
+      pose.pitch += .3 * hit
+      pose.shift = side * 8 * wave
+      pose.tail += side * .1 * wave
+      pose.face = 'laugh'
+    } else if (a === 'cheer') {
+      const joy = smooth(p / .12) * smooth((1 - p) / .22), hops = Math.abs(sin(p * PI * 3)) * joy
+      pose.height = 66 * hops
+      pose.leftArm += joy * (1.5 + .16 * sin(age * 17))
+      pose.rightArm += joy * (1.42 - .16 * sin(age * 17))
+      pose.leftCurl *= 1 - .8 * joy
+      pose.rightCurl *= 1 - .8 * joy
+      pose.headTilt += .09 * sin(age * 9) * joy
+      pose.yaw += .4 * sin(age * 9) * joy
+      pose.pitch -= .3 * joy
+      pose.puff += .8 * joy
+      pose.tail += .2 * sin(age * 15) * joy
+      pose.brow += .6 * joy
+      pose.face = joy > .3 ? 'laugh' : 'happy'
+    } else if (a === 'dizzy') {
+      // Seeing stars: the neck goes loose, then he shakes it off and laughs.
+      const daze = smooth(p / .1) * smooth((.78 - p) / .12), roll = age * 4.7
+      const shake = smooth((p - .72) / .05) * smooth((.92 - p) / .08), rattle = sin(age * 31) * shake
+      pose.headX += 27 * Math.cos(roll) * daze
+      pose.headY += (17 + 10 * sin(roll)) * daze
+      pose.headTilt += .17 * sin(roll) * daze + .05 * rattle
+      pose.yaw += .85 * Math.cos(roll) * daze + 1.1 * rattle
+      pose.pitch += .5 * sin(roll) * daze
+      pose.chestX += 17 * Math.cos(roll - .7) * daze
+      pose.chestTilt += .058 * sin(roll - .7) * daze
+      pose.chestY += 14 * daze
+      pose.leftArm += (.16 + .14 * sin(roll - 1.3)) * daze
+      pose.rightArm += (.16 - .14 * sin(roll - 1.3)) * daze
+      pose.tail -= .15 * daze
+      pose.eyeX = Math.cos(roll * 1.6) * daze
+      pose.eyeY = .8 * sin(roll * 1.6) * daze
+      pose.brow += .7 * daze
+      pose.daze = daze
+      pose.face = p > .84 ? 'laugh' : shake > .4 ? 'wince' : 'gasp'
+    } else if (a === 'startle') {
+      const jolt = Math.exp(-age * 4.2) * sin(clamp(age * 9, 0, PI)), after = smooth((p - .5) / .2)
+      pose.height = 48 * jolt
+      pose.headY -= 24 * jolt
+      pose.leftArm += 1.05 * jolt
+      pose.rightArm += 1.05 * jolt
+      pose.pitch -= .6 * jolt
+      pose.yaw -= side * .5 * jolt
+      pose.brow += 1.1 * (1 - after)
+      pose.tail += .32 * jolt
+      pose.face = after > .5 ? 'laugh' : 'gasp'
     } else if (wakeFrame) {
       pose.face = wakeFrame.face
       pose.blink = wakeFrame.blink
@@ -186,6 +305,9 @@ export function createMotion({ random = Math.random, since = performance.now() }
       pose.leftLeg += .42 * Math.max(0, -beat)
       pose.rightLeg += .42 * Math.max(0, beat)
       pose.tail -= .15 * beat
+      pose.yaw += .72 * beat
+      pose.pitch -= .3 * beat ** 2
+      pose.puff += .4 * beat ** 2
       if (beat > .2) pose.face = 'laugh'
     } else if (eating) {
       const { jaw, chew, hands, nod, savor, satisfied, blink } = eating
@@ -202,13 +324,17 @@ export function createMotion({ random = Math.random, since = performance.now() }
       pose.rightWrist -= .09 * chew
       pose.leftCurl += .4 * hands + .24 * satisfied
       pose.rightCurl += .4 * hands + .24 * satisfied
+      pose.puff += .9 * chew + .4 * satisfied
+      pose.pitch += .3 * nod - .35 * savor
+      pose.yaw += .22 * chew * sin(age * 13)
     } else if (a === 'full') {
       // A gentle shake of the head and both palms on a full tummy.
       pose.face = 'smile'
       pose.blink = smooth((p - .18) / .1) * smooth((.5 - p) / .12)
       pose.fold = .63 * smooth(p / .31) * smooth((1 - p) / .35)
-      pose.headX += 29 * ripple
-      pose.headTilt += .105 * ripple
+      pose.headX += 17 * ripple
+      pose.headTilt += .07 * ripple
+      pose.yaw += 1.05 * ripple
       pose.headY += 14 * wave
       pose.chestY += 11 * wave
       pose.brow += .46 * wave
@@ -244,6 +370,8 @@ export function createMotion({ random = Math.random, since = performance.now() }
       pose.chestTilt -= .08 * ripple
       pose.leftArm += .5 * wave
       pose.rightArm += .5 * wave
+      pose.yaw += .75 * sin(p * PI * 2)
+      pose.pitch += .5 * wave
     }
     if (listen > .001) {
       pose.headTilt -= .135 * listen
@@ -307,8 +435,29 @@ export function createMotion({ random = Math.random, since = performance.now() }
       pose.eyeY = clamp(pose.eyeY + moodIdle.eyeY, -1, 1.2)
       pose.brow += moodIdle.brow
       pose.tail += moodIdle.tail
+      pose.pitch += moodIdle.pitch || 0
+      pose.cue = moodIdle.cue || null
+    }
+    if (pastime) {
+      for (const k of joints) if (pastime[k]) pose[k] += pastime[k]
+      for (const k of ['eyeX', 'eyeY']) if (pastime[k]) pose[k] = clamp(pose[k] + pastime[k], -1, 1)
+      pose.brow += pastime.brow || 0
+      pose.jaw = Math.max(pose.jaw, pastime.jaw || 0)
+      pose.blink = Math.max(pose.blink, pastime.blink || 0)
+      if (pastime.face) pose.face = pastime.face
+      pose.pastime = pastime.name
+      pose.cue = pastime.cue || pose.cue
     }
     if (sleeping && !sleepFrame) pose.face = 'asleep'
+    if (brace > .01 && !eating && !grooming) {
+      // Elbows out and palms over the drums, ready for the next beat.
+      pose.fold = Math.max(pose.fold, .62 * brace)
+      pose.leftArm += 1.24 * brace
+      pose.rightArm += 1.24 * brace
+      pose.headY += 8 * brace
+      pose.pitch += .3 * brace
+      if (!a) pose.shift += 5 * sin(t * 5.2) * brace
+    }
 
     if (now > blinkAt + 165) {
       secondBlink = !secondBlink && random() < .13
@@ -320,7 +469,7 @@ export function createMotion({ random = Math.random, since = performance.now() }
     }
 
     // Blend from the last displayed pose when another action interrupts this one.
-    const blend = previous ? smooth(age / (reflex ? .094 : .14)) : 1
+    const blend = previous ? smooth(age / (reflex ? .094 : a === 'drum' ? .055 : .14)) : 1
     if (blend === 1) previous = null
     for (const k of joints) {
       if (reduced) {
@@ -329,6 +478,8 @@ export function createMotion({ random = Math.random, since = performance.now() }
       }
       if (previous) pose[k] = previous[k] + blend * (pose[k] - previous[k])
     }
+    pose.yaw = clamp(pose.yaw, -1.15, 1.15)
+    pose.pitch = clamp(pose.pitch, -1.1, 1.1)
     last = pose
     return pose
   }
@@ -339,6 +490,7 @@ export function createMotion({ random = Math.random, since = performance.now() }
     look(value, now) { look = value; lookAt = now },
     food(value) { food = value },
     groom(value) { liveGroom = value },
+    stance(value) { stance = value || '' },
     voice(value, now) {
       voice = value
       if (value !== 'idle') {

@@ -3,12 +3,14 @@ const prefix = 'softron-' + self.registration.scope + '-'
 const name = prefix + VERSION
 const urls = new Set(FILES.map(file => new URL(file, self.registration.scope).href))
 const index = new URL('index.html', self.registration.scope).href
+// Extra furs and rooms are kept the first time they are used, not all up front.
+const later = new Set(FILES.filter(file => /^(fur|rooms)\//.test(file)).map(file => new URL(file, self.registration.scope).href))
 
 self.addEventListener('install', event => {
   // Reuse the fresh HTTP cache on first visit. Validate files for subsequent releases.
   const policy = self.registration.active ? 'no-cache' : 'default'
   event.waitUntil(caches.open(name).then(cache => cache.addAll(
-    [...urls].map(url => new Request(url, { cache: policy }))
+    [...urls].filter(url => !later.has(url)).map(url => new Request(url, { cache: policy }))
   )))
 })
 self.addEventListener('activate', event => {
@@ -25,6 +27,12 @@ self.addEventListener('fetch', event => {
   request.search = ''
   const url = request.href === self.registration.scope ? index : request.href
   if (urls.has(url)) {
-    event.respondWith(caches.open(name).then(async cache => (await cache.match(url)) || fetch(event.request)))
+    event.respondWith(caches.open(name).then(async cache => {
+      const kept = await cache.match(url)
+      if (kept) return kept
+      const response = await fetch(event.request)
+      if (response.ok && response.status === 200) event.waitUntil(cache.put(url, response.clone()))
+      return response
+    }))
   }
 })

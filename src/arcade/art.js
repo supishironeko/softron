@@ -1,15 +1,178 @@
 // Use the same expression and scene sheets as the pet in the treehouse.
-export function svgSoftronMascot(mood = 'happy', size = 84) {
+export function svgSoftronMascot(mood = 'happy', size = 84, facesUrl = './faces.webp') {
   const frame = mood === 'cheer' ? '753 0' : mood === 'oops' ? '753 530' : '41 530';
-  return `<svg width="${size}" height="${size * .74}" viewBox="${frame} 693 516" aria-hidden="true">
-    <image width="1494" height="1052" href="./faces.webp" />
+  return `<svg width="${size}" height="${Math.round(size * 0.74)}" viewBox="${frame} 693 516" aria-hidden="true">
+    <image data-sf-fur="faces" width="1494" height="1052" href="${facesUrl}" />
   </svg>`;
 }
 
-export function svgGameBanner(gameId) {
-  const offset = { 'tangkap-pisang': 2, 'lompat-rimba': 469, 'memori-buah': 937 }[gameId];
-  return `<svg class="sf-arc-card-art" viewBox="0 ${offset} 1122 461" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <image width="1122" height="1402" href="./arcade.webp" />
+export function svgGameBanner(gameId, { facesUrl = './faces.webp', softronUrl = './softron.webp' } = {}) {
+  const legacyOffset = { 'tangkap-pisang': 2, 'lompat-rimba': 469, 'memori-buah': 937 }[gameId];
+  if (legacyOffset !== undefined) {
+    return `<svg class="sf-arc-card-art" viewBox="0 ${legacyOffset} 1122 461" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <image width="1122" height="1402" href="./arcade.webp" />
+    </svg>`;
+  }
+
+  if (gameId === 'ayun-liana') {
+    return `<svg class="sf-arc-card-art" viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="sfVineSky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#3FC7D8"/>
+          <stop offset="55%" stop-color="#8FE8C8"/>
+          <stop offset="100%" stop-color="#E7F6B8"/>
+        </linearGradient>
+        <linearGradient id="sfVineHill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#2FA676"/>
+          <stop offset="100%" stop-color="#196F52"/>
+        </linearGradient>
+        <radialGradient id="sfVineSun" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#FFF7BA" stop-opacity="0.95"/>
+          <stop offset="100%" stop-color="#FFE066" stop-opacity="0"/>
+        </radialGradient>
+        <clipPath id="sfVineFaceClip">
+          <circle cx="176" cy="112" r="56"/>
+        </clipPath>
+      </defs>
+      <rect width="400" height="200" fill="url(#sfVineSky)"/>
+      <circle cx="315" cy="46" r="64" fill="url(#sfVineSun)"/>
+      <circle cx="315" cy="46" r="24" fill="#FFF3A1"/>
+      <!-- Sunbeams -->
+      <polygon points="315,46 190,200 265,200" fill="#FFF8CE" opacity="0.22"/>
+      <polygon points="315,46 310,200 375,200" fill="#FFF8CE" opacity="0.18"/>
+      <!-- Layered jungle silhouettes -->
+      <path d="M0 150 Q90 105 185 142 Q290 102 400 138 V200 H0 Z" fill="#52BA88" opacity="0.65"/>
+      <path d="M0 172 Q125 130 240 165 Q335 138 400 166 V200 H0 Z" fill="url(#sfVineHill)"/>
+      <!-- Tree trunks -->
+      <path d="M22 0 Q38 95 16 200 H0 V0 Z" fill="#5E3A24"/>
+      <path d="M382 0 Q368 100 392 200 H400 V0 Z" fill="#5E3A24"/>
+      <!-- Swinging vine curves -->
+      <path d="M126 0 Q144 58 176 92" fill="none" stroke="#2D8B4E" stroke-width="8" stroke-linecap="round"/>
+      <path d="M126 0 Q144 58 176 92" fill="none" stroke="#62D477" stroke-width="3" stroke-linecap="round"/>
+      <path d="M294 0 Q314 55 326 116" fill="none" stroke="#2D8B4E" stroke-width="6" stroke-linecap="round" opacity="0.8"/>
+      <!-- Vine leaves -->
+      <ellipse cx="144" cy="40" rx="12" ry="6" transform="rotate(-32 144 40)" fill="#47C96F"/>
+      <ellipse cx="160" cy="64" rx="11" ry="5" transform="rotate(24 160 64)" fill="#34A85B"/>
+      <circle cx="326" cy="116" r="16" fill="none" stroke="#FFE47A" stroke-width="3" stroke-dasharray="5 4"/>
+      <!-- Arc of bananas -->
+      <g transform="translate(238 66) rotate(-18) scale(0.95)">
+        <path d="M-12 6 C-8 -12 10 -14 14 -4 C6 -4 1 3 -1 12 C-7 13 -13 11 -12 6 Z" fill="#FFD43B" stroke="#482b20" stroke-width="2.2"/>
+      </g>
+      <g transform="translate(274 52) rotate(5) scale(1.05)">
+        <path d="M-12 6 C-8 -12 10 -14 14 -4 C6 -4 1 3 -1 12 C-7 13 -13 11 -12 6 Z" fill="#FFE66D" stroke="#482b20" stroke-width="2.2"/>
+      </g>
+      <g transform="translate(309 64) rotate(24) scale(0.95)">
+        <path d="M-12 6 C-8 -12 10 -14 14 -4 C6 -4 1 3 -1 12 C-7 13 -13 11 -12 6 Z" fill="#FFD43B" stroke="#482b20" stroke-width="2.2"/>
+      </g>
+      <!-- Real Softron swinging -->
+      <g transform="translate(178 122) rotate(-12)">
+        <circle cx="0" cy="0" r="56" fill="#FFF7DE" opacity="0.24"/>
+        <image data-sf-fur="softron" href="${softronUrl}" x="-64" y="-66" width="128" height="128"/>
+      </g>
+      <!-- Foreground canopy leaves -->
+      <path d="M0 0 Q48 10 88 38 Q38 34 0 52 Z" fill="#238C56"/>
+      <path d="M400 0 Q350 12 318 42 Q364 38 400 56 Z" fill="#238C56"/>
+    </svg>`;
+  }
+
+  if (gameId === 'lempar-pisang') {
+    return `<svg class="sf-arc-card-art" viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="sfTossSky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#5FD3F3"/>
+          <stop offset="58%" stop-color="#C6F5DF"/>
+          <stop offset="100%" stop-color="#FCE4A6"/>
+        </linearGradient>
+        <linearGradient id="sfBasketGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#F7C25B"/>
+          <stop offset="100%" stop-color="#B86B1F"/>
+        </linearGradient>
+      </defs>
+      <rect width="400" height="200" fill="url(#sfTossSky)"/>
+      <!-- Soft clouds -->
+      <g fill="#FFFFFF" opacity="0.8">
+        <circle cx="90" cy="40" r="16"/><circle cx="108" cy="36" r="20"/><circle cx="126" cy="42" r="14"/>
+        <circle cx="288" cy="32" r="13"/><circle cx="303" cy="29" r="16"/><circle cx="318" cy="34" r="12"/>
+      </g>
+      <!-- Hills & wooden deck -->
+      <path d="M0 154 Q110 118 220 150 Q315 124 400 148 V200 H0 Z" fill="#59C477"/>
+      <rect x="0" y="160" width="154" height="40" rx="10" fill="#B57239" stroke="#482b20" stroke-width="3"/>
+      <line x1="0" y1="174" x2="152" y2="174" stroke="#8C5123" stroke-width="3"/>
+      <!-- Dotted trajectory arc -->
+      <path d="M126 116 Q216 14 316 96" fill="none" stroke="#FFF9EE" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 14"/>
+      <path d="M126 116 Q216 14 316 96" fill="none" stroke="#F7A928" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="2 14"/>
+      <!-- Flying banana at peak -->
+      <g transform="translate(226 52) rotate(22) scale(1.35)">
+        <path d="M-12 6 C-8 -12 10 -14 14 -4 C6 -4 1 3 -1 12 C-7 13 -13 11 -12 6 Z" fill="#FFD43B" stroke="#482b20" stroke-width="2"/>
+      </g>
+      <!-- Hanging target basket -->
+      <line x1="322" y1="0" x2="322" y2="96" stroke="#7A4D2A" stroke-width="4"/>
+      <g transform="translate(322 118)">
+        <path d="M-34 -14 L34 -14 L25 22 L-25 22 Z" fill="url(#sfBasketGrad)" stroke="#482b20" stroke-width="3"/>
+        <rect x="-38" y="-22" width="76" height="11" rx="5.5" fill="#FFD670" stroke="#482b20" stroke-width="2.8"/>
+        <line x1="-26" y1="2" x2="26" y2="2" stroke="#8A4B12" stroke-width="2.4"/>
+        <line x1="-10" y1="-10" x2="-8" y2="20" stroke="#8A4B12" stroke-width="2.2"/>
+        <line x1="10" y1="-10" x2="8" y2="20" stroke="#8A4B12" stroke-width="2.2"/>
+      </g>
+      <!-- Wind ribbon -->
+      <path d="M180 144 Q212 134 242 144" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" opacity="0.85"/>
+      <polygon points="246,144 236,138 238,149" fill="#FFFFFF" opacity="0.85"/>
+      <!-- Real Softron on wooden deck -->
+      <image data-sf-fur="softron" href="${softronUrl}" x="24" y="42" width="128" height="128"/>
+    </svg>`;
+  }
+
+  // irama-bongo
+  return `<svg class="sf-arc-card-art" viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sfBongoSky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#3E2B6B"/>
+        <stop offset="48%" stop-color="#C8536B"/>
+        <stop offset="100%" stop-color="#FFBE66"/>
+      </linearGradient>
+      <linearGradient id="sfDrumWood" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#DF8E42"/>
+        <stop offset="100%" stop-color="#8A4519"/>
+      </linearGradient>
+    </defs>
+    <rect width="400" height="200" fill="url(#sfBongoSky)"/>
+    <!-- Sunset glow -->
+    <circle cx="200" cy="112" r="76" fill="#FFE28A" opacity="0.34"/>
+    <!-- String lanterns -->
+    <path d="M0 24 Q200 58 400 22" fill="none" stroke="#482b20" stroke-width="2.5"/>
+    <circle cx="64" cy="36" r="9" fill="#FFD43B" stroke="#482b20" stroke-width="2"/>
+    <circle cx="148" cy="46" r="9" fill="#FF7369" stroke="#482b20" stroke-width="2"/>
+    <circle cx="252" cy="46" r="9" fill="#32D1BE" stroke="#482b20" stroke-width="2"/>
+    <circle cx="336" cy="35" r="9" fill="#FFD43B" stroke="#482b20" stroke-width="2"/>
+    <!-- Stage floor -->
+    <path d="M0 154 H400 V200 H0 Z" fill="#5D3324"/>
+    <line x1="0" y1="154" x2="400" y2="154" stroke="#F7BA2A" stroke-width="4"/>
+    <!-- Musical notes -->
+    <g fill="#FFF5C4" stroke="#482b20" stroke-width="2">
+      <circle cx="86" cy="92" r="8"/><path d="M93 92 V60 L114 54 V84" fill="none" stroke="#FFF5C4" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="107" cy="84" r="8"/>
+      <circle cx="308" cy="84" r="8"/><path d="M315 84 V52 L332 58" fill="none" stroke="#FFF5C4" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <!-- Real Softron grooving behind bongos -->
+    <g transform="translate(200 100)">
+      <image data-sf-fur="softron" href="${softronUrl}" x="-62" y="-66" width="124" height="124"/>
+    </g>
+    <!-- Three tropical bongo drums -->
+    <g transform="translate(128 160)">
+      <path d="M-28 -16 L28 -16 L21 26 L-21 26 Z" fill="url(#sfDrumWood)" stroke="#482b20" stroke-width="3"/>
+      <ellipse cx="0" cy="-16" rx="30" ry="11" fill="#FFF1CE" stroke="#482b20" stroke-width="3"/>
+      <ellipse cx="0" cy="-16" rx="22" ry="6.5" fill="none" stroke="#FF6F59" stroke-width="2.5"/>
+    </g>
+    <g transform="translate(200 166)">
+      <path d="M-32 -18 L32 -18 L24 28 L-24 28 Z" fill="url(#sfDrumWood)" stroke="#482b20" stroke-width="3"/>
+      <ellipse cx="0" cy="-18" rx="34" ry="12" fill="#FFF1CE" stroke="#482b20" stroke-width="3"/>
+      <ellipse cx="0" cy="-18" rx="25" ry="7" fill="none" stroke="#F7BA2A" stroke-width="2.8"/>
+    </g>
+    <g transform="translate(272 160)">
+      <path d="M-28 -16 L28 -16 L21 26 L-21 26 Z" fill="url(#sfDrumWood)" stroke="#482b20" stroke-width="3"/>
+      <ellipse cx="0" cy="-16" rx="30" ry="11" fill="#FFF1CE" stroke="#482b20" stroke-width="3"/>
+      <ellipse cx="0" cy="-16" rx="22" ry="6.5" fill="none" stroke="#16B5A3" stroke-width="2.5"/>
+    </g>
   </svg>`;
 }
 
@@ -144,14 +307,14 @@ export function svgIcon(name) {
 }
 
 /**
- * Menggambar Softron langsung di atas Canvas 2D dengan pose & ekspresi dinamis.
+ * Fallback ringan vektor Softron bila lembar sprite belum selesai dimuat.
  */
 export function drawSoftronCanvas(ctx, {
   x,
   y,
   scale = 1,
   tilt = 0,
-  mood = 'happy', // 'happy' | 'excited' | 'hurt'
+  mood = 'happy',
   withBasket = false,
   runPhase = 0,
   airborne = false,
@@ -165,7 +328,6 @@ export function drawSoftronCanvas(ctx, {
   ctx.rotate(tilt);
   ctx.scale(facing * scale * scaleX, scale * scaleY);
 
-  // Ekor melingkar ceria
   ctx.save();
   const tailWag = Math.sin(runPhase * 2) * 0.22;
   ctx.rotate(tailWag);
@@ -178,13 +340,11 @@ export function drawSoftronCanvas(ctx, {
   ctx.stroke();
   ctx.restore();
 
-  // Kaki (animasi lari / lompat)
   const legSwing = airborne ? 0.5 : Math.sin(runPhase) * 0.6;
   ctx.fillStyle = '#8C5332';
   ctx.strokeStyle = '#482b20';
   ctx.lineWidth = 2.4;
 
-  // Kaki belakang
   ctx.save();
   ctx.translate(-8, 22);
   ctx.rotate(-legSwing);
@@ -194,7 +354,6 @@ export function drawSoftronCanvas(ctx, {
   ctx.stroke();
   ctx.restore();
 
-  // Kaki depan
   ctx.save();
   ctx.translate(8, 22);
   ctx.rotate(legSwing);
@@ -204,37 +363,17 @@ export function drawSoftronCanvas(ctx, {
   ctx.stroke();
   ctx.restore();
 
-  // Tubuh
   ctx.fillStyle = '#9B5E3A';
   ctx.beginPath();
   ctx.ellipse(0, 12, 18, 16, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Perut krem
   ctx.fillStyle = '#FFE6C7';
   ctx.beginPath();
   ctx.ellipse(2, 14, 10.5, 9.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Bandana hijau toska khas Softron
-  ctx.fillStyle = '#16B5A3';
-  ctx.beginPath();
-  ctx.moveTo(-16, 2);
-  ctx.quadraticCurveTo(0, 11, 16, 2);
-  ctx.lineTo(12, 12);
-  ctx.quadraticCurveTo(0, 18, -12, 12);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Bintang madu kecil di bandana
-  ctx.fillStyle = '#F7BA2A';
-  ctx.beginPath();
-  ctx.arc(0, 11, 3.6, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Telinga
   for (const ex of [-22, 22]) {
     ctx.fillStyle = '#9B5E3A';
     ctx.beginPath();
@@ -247,29 +386,12 @@ export function drawSoftronCanvas(ctx, {
     ctx.fill();
   }
 
-  // Kepala
   ctx.fillStyle = '#9B5E3A';
   ctx.beginPath();
   ctx.arc(0, -15, 22, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Jambul & daun tropis
-  ctx.fillStyle = '#9B5E3A';
-  ctx.beginPath();
-  ctx.moveTo(-4, -36);
-  ctx.quadraticCurveTo(-2, -46, 5, -39);
-  ctx.quadraticCurveTo(10, -44, 10, -35);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#35C47C';
-  ctx.beginPath();
-  ctx.ellipse(13, -36, 7, 4, -0.45, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // Masker wajah krem
   ctx.fillStyle = '#FFE6C7';
   ctx.beginPath();
   ctx.arc(-6, -16, 10, 0, Math.PI * 2);
@@ -277,14 +399,6 @@ export function drawSoftronCanvas(ctx, {
   ctx.ellipse(0, -9, 15, 11, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Pipi merona
-  ctx.fillStyle = 'rgba(255, 148, 130, 0.65)';
-  ctx.beginPath();
-  ctx.ellipse(-11, -9, 4, 2.4, 0, 0, Math.PI * 2);
-  ctx.ellipse(11, -9, 4, 2.4, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Mata
   ctx.strokeStyle = '#482b20';
   ctx.fillStyle = '#482b20';
   ctx.lineWidth = 2.6;
@@ -317,7 +431,6 @@ export function drawSoftronCanvas(ctx, {
     }
   }
 
-  // Hidung & mulut
   ctx.fillStyle = '#6B3C26';
   ctx.beginPath();
   ctx.ellipse(0, -11, 2.6, 1.7, 0, 0, Math.PI * 2);
@@ -341,7 +454,6 @@ export function drawSoftronCanvas(ctx, {
     ctx.stroke();
   }
 
-  // Keranjang anyaman (untuk Tangkap Pisang)
   if (withBasket) {
     ctx.save();
     ctx.translate(0, 14);
@@ -356,8 +468,6 @@ export function drawSoftronCanvas(ctx, {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-
-    // Bibir keranjang
     ctx.fillStyle = '#F5BA5B';
     ctx.beginPath();
     if (typeof ctx.roundRect === 'function') {
@@ -367,30 +477,6 @@ export function drawSoftronCanvas(ctx, {
     }
     ctx.fill();
     ctx.stroke();
-
-    // Pola anyaman
-    ctx.strokeStyle = '#B66F1D';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(-29, 3);
-    ctx.lineTo(29, 3);
-    ctx.moveTo(-14, -4);
-    ctx.lineTo(-11, 15);
-    ctx.moveTo(0, -4);
-    ctx.lineTo(0, 15);
-    ctx.moveTo(14, -4);
-    ctx.lineTo(11, 15);
-    ctx.stroke();
-
-    // Tangan memegang keranjang
-    ctx.fillStyle = '#9B5E3A';
-    ctx.strokeStyle = '#482b20';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.arc(-28, -9, 6, 0, Math.PI * 2);
-    ctx.arc(28, -9, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
     ctx.restore();
   }
 
@@ -398,7 +484,7 @@ export function drawSoftronCanvas(ctx, {
 }
 
 /**
- * Menggambar pisang orisinal di Canvas 2D.
+ * Menggambar pisang bergradien & berkilau di Canvas 2D.
  */
 export function drawBananaCanvas(ctx, x, y, radius = 18, golden = false, rotation = 0) {
   ctx.save();
@@ -408,13 +494,30 @@ export function drawBananaCanvas(ctx, x, y, radius = 18, golden = false, rotatio
   ctx.scale(s, s);
 
   if (golden) {
-    ctx.shadowColor = 'rgba(255, 209, 60, 0.85)';
-    ctx.shadowBlur = 12;
+    const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
+    aura.addColorStop(0, 'rgba(255, 224, 92, 0.72)');
+    aura.addColorStop(1, 'rgba(255, 210, 60, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, 24, 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  ctx.fillStyle = golden ? '#FFE45E' : '#FFD13B';
+  const grad = ctx.createLinearGradient(-14, -14, 16, 16);
+  if (golden) {
+    grad.addColorStop(0, '#FFF8B8');
+    grad.addColorStop(0.5, '#FFD94A');
+    grad.addColorStop(1, '#E39A16');
+  } else {
+    grad.addColorStop(0, '#FFF28A');
+    grad.addColorStop(0.55, '#FFD13B');
+    grad.addColorStop(1, '#DF9E17');
+  }
+
+  ctx.fillStyle = grad;
   ctx.strokeStyle = '#482b20';
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 2.4;
+  ctx.lineJoin = 'round';
   ctx.beginPath();
   ctx.moveTo(-14, 8);
   ctx.bezierCurveTo(-10, -14, 12, -18, 17, -6);
@@ -425,8 +528,7 @@ export function drawBananaCanvas(ctx, x, y, radius = 18, golden = false, rotatio
   ctx.stroke();
 
   // Kilau pisang
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = golden ? '#FFFFFF' : '#FFF4B5';
+  ctx.strokeStyle = golden ? '#FFFFFF' : '#FFF8C9';
   ctx.lineWidth = 2.4;
   ctx.lineCap = 'round';
   ctx.beginPath();

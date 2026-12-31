@@ -149,6 +149,32 @@ function mouth(ctx, amplitude, chew = 0) {
   ctx.restore()
 }
 
+// Mud builds up when he skips his bath, first on the cheeks and then the belly.
+const smudges = [[322, 552, 62, 27, -.5], [842, 316, 50, 25, .62], [716, 574, 44, 19, .2], [452, 232, 52, 22, -.25]]
+const stains = [[492, 768, 58, 33, .4], [664, 852, 66, 31, -.5], [566, 922, 48, 22, .1]]
+export function grime(ctx, amount, body) {
+  if (amount < .03) return
+  for (const [x, y, rx, ry, angle] of body ? stains : smudges) {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(angle)
+    // Three overlapping dabs read as a smear instead of a soft shadow.
+    for (const [dx, dy, size] of [[0, 0, 1], [.72, .3, .5], [-.68, -.34, .42]]) {
+      ctx.save()
+      ctx.translate(dx * rx, dy * ry)
+      ctx.scale(rx * size, ry * size)
+      const mud = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+      mud.addColorStop(0, `rgba(88,55,26,${.6 * amount})`)
+      mud.addColorStop(.7, `rgba(97,63,31,${.44 * amount})`)
+      mud.addColorStop(1, 'rgba(97,63,31,0)')
+      ctx.fillStyle = mud
+      ctx.fillRect(-1, -1, 2, 2)
+      ctx.restore()
+    }
+    ctx.restore()
+  }
+}
+
 export function drawPortrait(ctx, images, pose, outfit, contact, prop, mark) {
   let face = pose.face
   if (face !== 'happy') {
@@ -184,6 +210,7 @@ export function drawPortrait(ctx, images, pose, outfit, contact, prop, mark) {
   if (features[face]) expression(ctx, images, pose, face)
   if (pose.speech !== null) mouth(ctx, pose.speech)
   else if (pose.jaw > 0) mouth(ctx, pose.jaw, pose.meal?.chew)
+  grime(ctx, pose.grime || 0, false)
   for (const id of [outfit.glasses, outfit.hat]) {
     const layer = id && prop(id)
     if (!layer) continue

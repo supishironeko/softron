@@ -71,13 +71,13 @@ test('sekali klik memberi makan sekali, tidak memotong koin dua kali, lalu kemba
   const before = await readProgress(page)
 
   await openFoodTray(page)
-  // Only mouth sounds use AudioBufferSourceNode here. Menu notes are oscillators.
+  // Mouth sounds are one-shot buffers. Room ambience and menu noise loop theirs.
   await page.evaluate(() => {
     const start = AudioBufferSourceNode.prototype.start
     window.bites = []
     AudioBufferSourceNode.prototype.start = function (...args) {
       start.apply(this, args)
-      window.bites.push(performance.now())
+      if (!this.loop) window.bites.push(performance.now())
     }
   })
   await page.locator('[data-eat="watermelon"]').click()

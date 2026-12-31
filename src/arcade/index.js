@@ -1,8 +1,12 @@
+import { createSoftronActor } from './actor.js';
 import { svgGameBanner, svgIcon, svgSoftronMascot } from './art.js';
 import { createArcadeAudio } from './audio.js';
 import { createBananaCatchGame } from './games/bananaCatch.js';
+import { createBananaTossGame } from './games/bananaToss.js';
+import { createBongoRhythmGame } from './games/bongoRhythm.js';
 import { createFruitMemoryGame } from './games/fruitMemory.js';
 import { createJungleJumpGame } from './games/jungleJump.js';
+import { createVineSwingGame } from './games/vineSwing.js';
 import {
   GAME_CATALOG,
   GAME_IDS,
@@ -15,16 +19,26 @@ import {
 } from './storage.js';
 import { ARCADE_CSS } from './styles.js';
 
+const GAME_FACTORIES = {
+  [GAME_IDS.BANANA]: createBananaCatchGame,
+  [GAME_IDS.JUNGLE]: createJungleJumpGame,
+  [GAME_IDS.MEMORY]: createFruitMemoryGame,
+  [GAME_IDS.VINE]: createVineSwingGame,
+  [GAME_IDS.TOSS]: createBananaTossGame,
+  [GAME_IDS.BONGO]: createBongoRhythmGame,
+};
+
 /**
  * Titik masuk integrasi modul mini-game Arcade Softron.
  *
  * Kontrak:
- * mountArcade(host, { onExit, onReward, soundEnabled }) => cleanup()
+ * mountArcade(host, { onExit, onReward, soundEnabled, fur }) => cleanup()
  * - host: elemen DOM full-viewport overlay (position:fixed; inset:0) yang sudah di DOM
  * - onExit(): dipanggil saat pengguna kembali ke rumah
  * - onReward({ coins, xp, game, score }): dipanggil HANYA saat satu ronde selesai
  *   (maksimal 30 koin dan 15 XP per ronde, game bertipe string)
  * - soundEnabled: boolean preferensi awal suara
+ * - fur: skin bulu Softron ('brown' bawaan, mengikuti state.outfit.fur)
  * - mengembalikan fungsi cleanup sinkron untuk menghapus DOM, listener, timer, rAF, & audio
  */
 export function mountArcade(host, options = {}) {
@@ -32,7 +46,7 @@ export function mountArcade(host, options = {}) {
     return () => {};
   }
 
-  const { onExit, onReward, soundEnabled = true } = options || {};
+  const { onExit, onReward, soundEnabled = true, fur = 'brown' } = options || {};
   const audio = createArcadeAudio(soundEnabled !== false);
 
   let unmounted = false;
@@ -61,6 +75,31 @@ export function mountArcade(host, options = {}) {
   root.appendChild(shell);
   host.appendChild(styleEl);
   host.appendChild(root);
+
+  function syncFurArt() {
+    if (unmounted) return;
+    const facesUrl = actor.resolvedSheetUrl('faces');
+    const softronUrl = actor.resolvedSheetUrl('softron');
+    shell.querySelectorAll('image[data-sf-fur="faces"]').forEach((el) => {
+      if (el.getAttribute('href') !== facesUrl) el.setAttribute('href', facesUrl);
+    });
+    shell.querySelectorAll('image[data-sf-fur="softron"]').forEach((el) => {
+      if (el.getAttribute('href') !== softronUrl) el.setAttribute('href', softronUrl);
+    });
+  }
+
+  const actor = createSoftronActor(fur, { onReady: syncFurArt });
+
+  function mascotMarkup(mood = 'happy', size = 84) {
+    return svgSoftronMascot(mood, size, actor.resolvedSheetUrl('faces'));
+  }
+
+  function bannerMarkup(gameId) {
+    return svgGameBanner(gameId, {
+      facesUrl: actor.resolvedSheetUrl('faces'),
+      softronUrl: actor.resolvedSheetUrl('softron'),
+    });
+  }
 
   function renderStars(count) {
     let html = '<span class="sf-arc-stars" aria-hidden="true">';
@@ -94,6 +133,7 @@ export function mountArcade(host, options = {}) {
       }
       activeGameCtrl = null;
     }
+    audio.stopScheduled();
     overlayState = 'none';
   }
 
@@ -116,6 +156,7 @@ export function mountArcade(host, options = {}) {
     const records = loadRecords();
     const totalPlays = Object.values(records).reduce((sum, r) => sum + (r.plays || 0), 0);
     const totalStars = Object.values(records).reduce((sum, r) => sum + (r.bestStars || 0), 0);
+    const maxStars = GAME_CATALOG.length * 3;
 
     const cardsHtml = GAME_CATALOG.map((game) => {
       const rec = records[game.id] || { bestScore: 0, plays: 0, bestStars: 0 };
@@ -124,12 +165,14 @@ export function mountArcade(host, options = {}) {
           ? 'sf-arc-btn-teal'
           : game.accent === 'coral'
             ? 'sf-arc-btn-coral'
-            : 'sf-arc-btn-primary';
+            : game.accent === 'leaf'
+              ? 'sf-arc-btn-leaf'
+              : 'sf-arc-btn-primary';
 
       return `
         <article class="sf-arc-card">
           <div class="sf-arc-card-art-wrap">
-            ${svgGameBanner(game.id)}
+            ${bannerMarkup(game.id)}
             <span class="sf-arc-card-tag">${game.tag}</span>
           </div>
           <div class="sf-arc-card-body">
@@ -156,7 +199,7 @@ export function mountArcade(host, options = {}) {
           <header class="sf-arc-topbar">
             <div class="sf-arc-brand">
               <button type="button" class="sf-arc-mascot-btn" data-act="boop" aria-label="Sapa Softron">
-                ${svgSoftronMascot('happy', 58)}
+                ${mascotMarkup('happy', 58)}
               </button>
               <div class="sf-arc-title-wrap">
                 <h1 class="sf-arc-title">Taman Bermain Softron</h1>
@@ -175,7 +218,7 @@ export function mountArcade(host, options = {}) {
 
           <div class="sf-arc-stats-strip">
             <div class="sf-arc-pill-group">
-              <span class="sf-arc-pill sf-arc-pill-honey">${svgIcon('star')} ${totalStars} / 9 Bintang Pulau</span>
+              <span class="sf-arc-pill sf-arc-pill-honey">${svgIcon('star')} ${totalStars} / ${maxStars} Bintang Pulau</span>
               <span class="sf-arc-pill sf-arc-pill-teal">${svgIcon('trophy')} ${totalPlays} Ronde Selesai</span>
             </div>
             <span>Hadiah per ronde: maks ${MAX_COINS_PER_ROUND} koin & ${MAX_XP_PER_ROUND} XP</span>
@@ -204,14 +247,13 @@ export function mountArcade(host, options = {}) {
       audio.unlock();
       audio.playBonus();
       mascotBtn.classList.remove('is-boing');
-      // Paksa reflow agar animasi dapat diputar ulang
       void mascotBtn.offsetWidth;
       mascotBtn.classList.add('is-boing');
-      mascotBtn.innerHTML = svgSoftronMascot('cheer', 58);
+      mascotBtn.innerHTML = mascotMarkup('cheer', 58);
       if (mascotTimer) clearTimeout(mascotTimer);
       mascotTimer = setTimeout(() => {
         if (!unmounted && activeScreen === 'hub' && mascotBtn.isConnected) {
-          mascotBtn.innerHTML = svgSoftronMascot('happy', 58);
+          mascotBtn.innerHTML = mascotMarkup('happy', 58);
         }
       }, 650);
     });
@@ -224,13 +266,16 @@ export function mountArcade(host, options = {}) {
         launchGame(gameId);
       });
     });
+
+    syncFurArt();
   }
 
   // ===================== STAGE PERMAINAN =====================
   function launchGame(gameId) {
     if (unmounted) return;
     const meta = GAME_CATALOG.find((g) => g.id === gameId);
-    if (!meta) return;
+    const factory = GAME_FACTORIES[gameId];
+    if (!meta || !factory) return;
 
     stopActiveGame();
     activeScreen = 'game';
@@ -300,7 +345,7 @@ export function mountArcade(host, options = {}) {
       overlaySlotEl.innerHTML = `
         <div class="sf-arc-overlay">
           <div class="sf-arc-modal" role="dialog" aria-modal="true" aria-label="Aturan ${meta.name}">
-            ${svgSoftronMascot('happy', 76)}
+            ${mascotMarkup('happy', 76)}
             <h2 class="sf-arc-modal-title">${meta.name}</h2>
             <p class="sf-arc-modal-sub">Rekor terbaikmu: <strong>${rec.bestScore}</strong></p>
             <ol class="sf-arc-rules-list">${rulesHtml}</ol>
@@ -334,7 +379,7 @@ export function mountArcade(host, options = {}) {
       overlaySlotEl.innerHTML = `
         <div class="sf-arc-overlay">
           <div class="sf-arc-modal" role="dialog" aria-modal="true" aria-label="Permainan dijeda">
-            ${svgSoftronMascot('happy', 72)}
+            ${mascotMarkup('happy', 72)}
             <h2 class="sf-arc-modal-title">Permainan Dijeda</h2>
             <p class="sf-arc-modal-sub">Istirahat sebentar di pulau tropis bersama Softron.</p>
             <div class="sf-arc-modal-actions">
@@ -399,7 +444,7 @@ export function mountArcade(host, options = {}) {
       overlaySlotEl.innerHTML = `
         <div class="sf-arc-overlay">
           <div class="sf-arc-modal" role="dialog" aria-modal="true" aria-label="Hasil permainan ${meta.name}">
-            ${svgSoftronMascot(mascotMood, 82)}
+            ${mascotMarkup(mascotMood, 82)}
             <h2 class="sf-arc-modal-title">${heading}</h2>
             ${renderStars(stars)}
             <div class="sf-arc-result-score">${safeScore}</div>
@@ -433,22 +478,15 @@ export function mountArcade(host, options = {}) {
       overlaySlotEl.querySelector('[data-ov="exit"]').addEventListener('click', exitToHome);
     }
 
-    // Buat instance mini-game
-    const factory =
-      meta.id === GAME_IDS.BANANA
-        ? createBananaCatchGame
-        : meta.id === GAME_IDS.JUNGLE
-          ? createJungleJumpGame
-          : createFruitMemoryGame;
-
     activeGameCtrl = factory({
       container: gameMountEl,
       audio,
+      actor,
+      fur,
       onHudUpdate: updateHud,
       onRoundEnd: handleRoundEnd,
     });
 
-    // Pasang tombol HUD
     backBtn.addEventListener('click', () => {
       audio.playClick();
       renderHub();
@@ -470,7 +508,6 @@ export function mountArcade(host, options = {}) {
       }
     });
 
-    // Simpan helper internal agar shortcut keyboard bisa memanggil jeda/lanjut
     activeGameCtrl._showPause = showPauseOverlay;
     activeGameCtrl._resumeFromKey = () => {
       clearOverlay();
@@ -552,6 +589,7 @@ export function mountArcade(host, options = {}) {
     window.removeEventListener('keydown', onGlobalKeyDown);
     document.removeEventListener('visibilitychange', onVisibilityChange);
     audio.destroy();
+    actor.destroy();
 
     if (root.parentNode === host) {
       host.removeChild(root);

@@ -146,6 +146,12 @@ export const ARCADE_CSS = `
   text-shadow: 0 1px 0 rgba(72, 43, 32, 0.3);
 }
 
+.sf-arc-btn-leaf {
+  background: linear-gradient(180deg, #5ed980 0%, #2eb05d 100%);
+  color: #ffffff;
+  text-shadow: 0 1px 0 rgba(72, 43, 32, 0.32);
+}
+
 .sf-arc-btn-icon {
   padding: 9px 12px;
   min-width: 44px;
@@ -154,7 +160,7 @@ export const ARCADE_CSS = `
 .sf-arc-btn-sm {
   padding: 7px 14px;
   font-size: 0.92rem;
-  min-height: 40px;
+  min-height: 44px;
 }
 
 /* ================= HUB MENU ================= */
@@ -163,7 +169,8 @@ export const ARCADE_CSS = `
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 16px 16px 28px;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px 16px 32px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -171,11 +178,10 @@ export const ARCADE_CSS = `
 
 .sf-arc-hub-inner {
   width: 100%;
-  max-width: 1040px;
-  margin-block: auto;
+  max-width: 1080px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 
 .sf-arc-topbar {
@@ -971,6 +977,11 @@ export const ARCADE_CSS = `
 }
 
 @media (max-height: 500px) and (orientation: landscape) {
+  .sf-arc-hub { padding: 10px 12px 20px; }
+  .sf-arc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .sf-arc-card { padding: 10px; border-radius: 20px; }
+  .sf-arc-card-title { font-size: 1.08rem; }
+  .sf-arc-card-desc { font-size: 0.82rem; }
   .sf-arc-stage { padding: 6px; gap: 6px; }
   .sf-arc-hud { padding: 4px 8px; gap: 4px; }
   .sf-arc-hud-game,
@@ -997,5 +1008,13 @@ export const ARCADE_CSS = `
   .sf-arc-tile-face { padding: 2px; border-radius: 12px; }
   .sf-arc-tile-label { display: none; }
   .sf-arc-tile-front svg { width: 90%; height: 90%; }
+}
+
+body.reduced .sf-arc-root *,
+body.reduced .sf-arc-root *::before,
+body.reduced .sf-arc-root *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
 }
 `;

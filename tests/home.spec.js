@@ -71,6 +71,7 @@ test('seret makanan, elus, lompat, serta reaksi ketuk ganda', async ({ page }) =
 test('pratinjau, pembelian, pemuatan ulang dan reset di ponsel', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 })
   await act(page, 'wardrobe')
+  await tap(page, 'slot', 'shirt')
   await tap(page, 'wear', 'mint')
   await tap(page, 'slot', 'hat')
   await tap(page, 'wear', 'crown')
@@ -88,7 +89,7 @@ test('pratinjau, pembelian, pemuatan ulang dan reset di ponsel', async ({ page }
   await expect(page.locator('#pet.ready')).toBeVisible()
   const outfit = await data(page)
   expect(outfit.coins).toBe(115)
-  expect(outfit.outfit).toEqual({ shirt: 'mint', hat: 'cap', glasses: 'round' })
+  expect(outfit.outfit).toEqual({ fur: 'brown', shirt: 'mint', hat: 'cap', glasses: 'round' })
   await act(page, 'photo')
   const download = page.waitForEvent('download')
   await act(page, 'savePhoto')

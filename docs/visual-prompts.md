@@ -110,3 +110,177 @@ Bottom left: Eyes looking downwards at a toy below him, both irises rolled clear
 Bottom right: He looks loyally to the far LEFT of the IMAGE with both irises, camera stays fixed, head stays perfectly facing forward. Eyebrows slightly lifted, his mouth just a little open with a hesitant expression.
 Entire heads fully in frame. Keep exact matching asset high quality 3D animated family movie render. No bodies, text, props, accessories, borders, other characters or labels. Keep exact source grid composition and preserve transparency.
 ```
+
+## [rooms/kitchen.webp](../public/rooms/kitchen.webp)
+
+Referensi [treehouse.webp](../public/treehouse.webp)
+
+```text
+Use case: precise-object-edit
+Asset type: full bleed widescreen 16:9 background art for an original 3D family game. The input is the exact composition and style reference. Make a different place in the same sunny tropical world. Maintain the same camera angle, scale, floor line at 61% height, and quiet EMPTY area at the center. Our character will stand at x=50%, y=76% later. Keep the entire middle half clear, no foreground obstructions. Keep a broad view out to blue sky, puffy clouds, soft jade mountains and distant waterfalls at the center. All props clustered at the far sides. Remove the original divan, cabinet, toys and ukulele.
+A cozy open-air treehouse KITCHEN. Keep the same timber arch, big window, low railing and honey wood floor. On the left a chunky kitchen worktable with an overflowing woven basket of ripe bananas, a cutting board, a couple of mangoes, hanging copper ladle and wooden spoons. At far right an adorable small mint-green retro stove with a bright coral cooking pot, a tiny hanging gingham tea towel and shelves of rustic ceramics and leafy herbs. A woven pendant light above left. On the floor in place of the teal rug, a warm golden buttercup yellow woven round rug with thin cream and tangerine rings, with exactly the same ellipse and position as the original.
+Match the reference's polished high-end animated film quality, rounded tactile details, soft bounced sunlight from upper left, gentle dappled shadows and cheerful saturated colors. No people, no animals, no characters, no faces, no text, no signs, no logos, no UI, no border, no watermark.
+```
+
+## [rooms/kitchen-tall.webp](../public/rooms/kitchen-tall.webp)
+
+Referensi [portrait.webp](../public/portrait.webp)
+
+```text
+Use case: precise-object-edit
+Edit this vertical 852x1846 original mobile game background in place. Keep EXACTLY the same tall narrow 9:19.5 portrait ratio as input. Absolutely locked camera and pixel positions. Maintain the current horizon, the back edge of the floor at 59% from top and the center of the empty standing area at 71% height. Preserve lots of empty foreground below that point. Keep the entire center EMPTY. Retain the blue sky, jade mountains and distant waterfalls exactly where they are. Remove the original sofa, ukulele and drawers.
+A cozy open-air treehouse KITCHEN. Keep the same timber arch, big window, low railing and honey wood floor. On the left a chunky kitchen worktable with an overflowing woven basket of ripe bananas, a cutting board, a couple of mangoes, hanging copper ladle and wooden spoons. At far right an adorable small mint-green retro stove with a bright coral cooking pot, a tiny hanging gingham tea towel and shelves of rustic ceramics and leafy herbs. A woven pendant light above left. On the floor in place of the teal rug, a warm golden buttercup yellow woven round rug with thin cream and tangerine rings, with exactly the same ellipse and position as the original.
+Retain the reference's polished 3D animated movie quality and dappled sunlight from upper left. No people, no animals, no characters, no faces, no letters, text, logos, labels, border, watermark or UI.
+```
+
+## [rooms/bath.webp](../public/rooms/bath.webp)
+
+Referensi [treehouse.webp](../public/treehouse.webp)
+
+```text
+Use case: precise-object-edit
+Asset type: full bleed widescreen 16:9 background art for an original 3D family game. The input is the exact composition and style reference. Make a different place in the same sunny tropical world. Maintain the same camera angle, scale, floor line at 61% height, and quiet EMPTY area at the center. Our character will stand at x=50%, y=76% later. Keep the entire middle half clear, no foreground obstructions. Keep a broad view out to blue sky, puffy clouds, soft jade mountains and distant waterfalls at the center. All props clustered at the far sides. Remove the original divan, cabinet, toys and ukulele.
+A whimsical airy BAMBOO BATHROOM in the tropical treehouse. Keep the open arch, wide mountain view and railing but build them out of glossy golden bamboo lashed with rope. At the far left a round timber soaking bathtub with polished brass bands and heaped fluffy white bath foam, a few sparkling translucent soap bubbles just above the bath. At far right a curved bamboo shower pipe with large round copper shower head, low shelf with soft folded teal and coral towels, little colorful soap bottles and lush potted tropical plants. Honey bamboo floor slats, soft fluffy pale sky blue oval bath mat with white trim exactly in place of the reference rug.
+Match the reference's polished high-end animated film quality, rounded tactile details, soft bounced sunlight from upper left, gentle dappled shadows and cheerful saturated colors. No people, no animals, no characters, no faces, no text, no signs, no logos, no UI, no border, no watermark.
+```
+
+## [rooms/bath-tall.webp](../public/rooms/bath-tall.webp)
+
+Referensi [portrait.webp](../public/portrait.webp) dan [rooms/bath.webp](../public/rooms/bath.webp)
+
+```text
+Use case: precise-object-edit
+Create the tall phone version of the SECOND picture using the FIRST picture's exact 852x1846 tall vertical composition, camera, floor and placement. Keep the second image's exact props, materials, colors and style, clearly recognizable at the edges even in portrait. Match the FIRST image's floor line at 59% of the frame, large EMPTY standing area centered at x=50% and y=71%, huge airy sky, distant mountains and quiet center. Props can be partially cropped on the sides. Do not simply center crop the second image. Remove the sofa, cabinet and ukulele.
+A whimsical airy BAMBOO BATHROOM in the tropical treehouse. Keep the open arch, wide mountain view and railing but build them out of glossy golden bamboo lashed with rope. At the far left a round timber soaking bathtub with polished brass bands and heaped fluffy white bath foam, a few sparkling translucent soap bubbles just above the bath. At far right a curved bamboo shower pipe with large round copper shower head, low shelf with soft folded teal and coral towels, little colorful soap bottles and lush potted tropical plants. Honey bamboo floor slats, soft fluffy pale sky blue oval bath mat with white trim exactly in place of the reference rug.
+Art direction as in the inputs, polished high-end family animated movie 3D rendering with lush soft daytime light. No characters, animals, people, faces, labels, letters, text, UI, watermarks, borders or logos. Output TALL PORTRAIT.
+```
+
+## [rooms/garden.webp](../public/rooms/garden.webp)
+
+Referensi [treehouse.webp](../public/treehouse.webp)
+
+```text
+Use case: precise-object-edit
+Asset type: full bleed widescreen 16:9 background art for an original 3D family game. The input is the exact composition and style reference. Make a different place in the same sunny tropical world. Maintain the same camera angle, scale, floor line at 61% height, and quiet EMPTY area at the center. Our character will stand at x=50%, y=76% later. Keep the entire middle half clear, no foreground obstructions. Keep a broad view out to blue sky, puffy clouds, soft jade mountains and distant waterfalls at the center. All props clustered at the far sides. Remove the original divan, cabinet, toys and ukulele.
+An enchanting outdoor jungle playground GARDEN just outside the treehouse. Remove the ceiling, arch, railing, floorboards and carpet altogether. Reveal a huge open expanse of bright turquoise sky with puffy clouds above layered jungle waterfalls. The bottom 40 percent is a level lawn of plush bright spring green grass with a smooth sunny oval clearing exactly where the rug was. NO carpet. At far LEFT a big charcoal blue rubber tire swing on a sturdy rope hangs from a sweeping leafy branch, with a few bright tropical flowers at its base. Far RIGHT a charming small treehouse with round window, ladder and a playful curving little golden yellow slide coming down onto the lawn. A few colorful pennants and large banana leaves at upper corners only. Keep the entire middle of the lawn and foreground clear and flat.
+Match the reference's polished high-end animated film quality, rounded tactile details, soft bounced sunlight from upper left, gentle dappled shadows and cheerful saturated colors. No people, no animals, no characters, no faces, no text, no signs, no logos, no UI, no border, no watermark.
+```
+
+## [rooms/garden-tall.webp](../public/rooms/garden-tall.webp)
+
+Referensi [portrait.webp](../public/portrait.webp)
+
+```text
+Use case: precise-object-edit
+Edit this vertical 852x1846 original mobile game background in place. Keep EXACTLY the same tall narrow 9:19.5 portrait ratio as input. Absolutely locked camera and pixel positions. Maintain the current horizon, the back edge of the floor at 59% from top and the center of the empty standing area at 71% height. Preserve lots of empty foreground below that point. Keep the entire center EMPTY. Retain the blue sky, jade mountains and distant waterfalls exactly where they are. Remove the original sofa, ukulele and drawers.
+An enchanting outdoor jungle playground GARDEN just outside the treehouse. Remove the ceiling, arch, railing, floorboards and carpet altogether. Reveal a huge open expanse of bright turquoise sky with puffy clouds above layered jungle waterfalls. The bottom 40 percent is a level lawn of plush bright spring green grass with a smooth sunny oval clearing exactly where the rug was. NO carpet. At far LEFT a big charcoal blue rubber tire swing on a sturdy rope hangs from a sweeping leafy branch, with a few bright tropical flowers at its base. Far RIGHT a charming small treehouse with round window, ladder and a playful curving little golden yellow slide coming down onto the lawn. A few colorful pennants and large banana leaves at upper corners only. Keep the entire middle of the lawn and foreground clear and flat.
+Retain the reference's polished 3D animated movie quality and dappled sunlight from upper left. No people, no animals, no characters, no faces, no letters, text, logos, labels, border, watermark or UI.
+```
+
+## [toys/ball.webp](../public/toys/ball.webp)
+
+Referensi [treehouse.webp](../public/treehouse.webp)
+
+```text
+Use case: stylized-concept
+Asset type: an isolated, genuinely transparent PNG game sprite of ONE toy. Generous clear margins. The reference image is ONLY for its high quality family animation movie art direction, soft warm rim light from the top left, smooth indirect illumination, tactile and chunky rounded forms and joyful colors. Absolutely no background or floor.
+One perfectly round, front view beach ball, with alternating bold curved panels of juicy coral red, creamy white, golden yellow, turquoise and ocean blue vinyl, converging on one small circular white cap that is slightly offset to upper left of center. Clearly spherical soft shading, subtly glossy painted highlights, lightly raised seams. Strong clean circular silhouette.
+Center the complete object with a clean alpha channel. No cast shadow, other objects, face, character, labels, letters, text, logo, watermark or UI.
+```
+
+## [toys/balloon.webp](../public/toys/balloon.webp)
+
+Referensi [treehouse.webp](../public/treehouse.webp)
+
+```text
+Use case: stylized-concept
+Asset type: an isolated, genuinely transparent PNG game sprite of ONE toy. Generous clear margins. The reference image is ONLY for its high quality family animation movie art direction, soft warm rim light from the top left, smooth indirect illumination, tactile and chunky rounded forms and joyful colors. Absolutely no background or floor.
+One floating bright pink-red pear-shaped inflated latex balloon with a tiny tied knot at the very bottom. Vertical silhouette 4:5. A cheerful candy apple red to fuchsia gradient around the sides, warm translucent glow inside, two curved bright white specular glints at upper left, pretty pink rim lighting. Subtle realistic stretch near the tied knot. No string, no ribbon.
+Center the complete object with a clean alpha channel. No cast shadow, other objects, face, character, labels, letters, text, logo, watermark or UI.
+```
+
+## [toys/bongo.webp](../public/toys/bongo.webp)
+
+Referensi [treehouse.webp](../public/treehouse.webp)
+
+```text
+Use case: stylized-concept
+Asset type: an isolated, genuinely transparent PNG game sprite of ONE toy. Generous clear margins. The reference image is ONLY for its high quality family animation movie art direction, soft warm rim light from the top left, smooth indirect illumination, tactile and chunky rounded forms and joyful colors. Absolutely no background or floor.
+One single small tropical hand drum, one bongo only, viewed slightly from above so the entire warm ivory oval leather drumhead is clearly visible in the top third. A rich polished coral red carved wooden shell tapered gently towards its base, a charming hand-painted band of turquoise and golden yellow triangles, cream ropes laced diagonally in a zigzag around it and rounded wooden rims. Wider than tall, 6:5 silhouette. No hands, no sticks, no second drum.
+Center the complete object with a clean alpha channel. No cast shadow, other objects, face, character, labels, letters, text, logo, watermark or UI.
+```
+
+## [shirts2.webp](../public/shirts2.webp)
+
+Referensi [shirts.webp](../public/shirts.webp)
+
+```text
+Use case: precise-object-edit. Edit the supplied ORIGINAL TRANSPARENT SPRITE SHEET of six t-shirts. Repaint the clothes ONLY. Preserve the precise front-facing shape, rounded belly volume, neckline, short sleeves, angle, centers, registration and spacing of every shirt pixel for pixel. Same 4:3 landscape canvas with two columns and three rows. Each shirt stands alone, complete with a transparent gutter on all sides. Maintain the original softly lit high-end 3D animated film style, colorful woven fabrics, tactile raised embroidery and crisp stitching.
+TOP LEFT: Rich dark chocolate brown Indonesian batik with a beautiful repeating traditional golden kawung pattern of interlocking four-oval flowers across torso and sleeves, gold-trimmed brown collar.
+TOP RIGHT: Clean horizontal Indonesian red-and-white color block shirt. Entire upper half bright crimson red including sleeves and collar, entire lower half pure white. Plain fabric, no symbol.
+MIDDLE LEFT: White and silver gray astronaut short-sleeve shirt with ribbed cuffs, a prominent small rectangular space suit control panel on the chest with a cyan display and colorful buttons, no letters.
+MIDDLE RIGHT: Heroic royal blue superhero shirt with red ribbed trim and a single prominent raised golden yellow five-pointed star emblem stitched on the chest.
+BOTTOM LEFT: Playful leaf-green dinosaur tee with small soft lime fabric spikes along the shoulders, lighter green oval belly patch with horizontal padded ridges and a few darker green round spots.
+BOTTOM RIGHT: Glossy sunshine-yellow short-sleeve raincoat shirt, tiny highlights on shiny waterproof fabric, front fastening with round snaps, two pockets. No hood.
+All six stay the same exact size and silhouette as the input. No characters, no bodies, no heads, no pants, no accessories, no hangers, no text or numbers, no logos. Real transparent alpha background with NO shadows outside the shirts.
+```
+
+## [rooms/kitchen-night.webp](../public/rooms/kitchen-night.webp)
+
+Referensi [rooms/kitchen.webp](../public/rooms/kitchen.webp)
+
+```text
+Use case: lighting-weather
+This exact wide 1672x941 landscape game scenery at NIGHT. Change only the time of day to a magical luminous tropical night. Freeze absolutely all objects, composition, empty center, floor, horizon and aspect ratio pixel for pixel. Gorgeous softly glowing crescent moon in upper right of the open sky, stars, wispy violet clouds, deep indigo sky with a hint of Milky Way. Cool blue-green moonlit foliage, sapphire mountains and silvery luminous waterfalls. A few tiny golden fireflies outside. Warm glowing wicker lamp at upper left and tiny golden fairy lights along the arch overhead. A soft pool of warm golden light in the middle of the empty rug.
+Beautiful contrast between cozy warm amber light and deep cool blue shadows. Keep every prop legible, tactile and colorful, perfectly art-directed 3D family animation film rendering. No people, characters, animals, text, lettering, logos, interface elements or borders.
+```
+
+## [rooms/kitchen-night-tall.webp](../public/rooms/kitchen-night-tall.webp)
+
+Referensi [rooms/kitchen-tall.webp](../public/rooms/kitchen-tall.webp)
+
+```text
+Use case: lighting-weather
+This exact very tall narrow 852x1846 phone portrait game scenery at NIGHT. Change only the time of day to a magical luminous tropical night. Freeze absolutely all objects, composition, empty center, floor, horizon and aspect ratio pixel for pixel. Gorgeous softly glowing crescent moon in upper right of the open sky, stars, wispy violet clouds, deep indigo sky with a hint of Milky Way. Cool blue-green moonlit foliage, sapphire mountains and silvery luminous waterfalls. A few tiny golden fireflies outside. Warm glowing wicker lamp at upper left and tiny golden fairy lights along the arch overhead. A soft pool of warm golden light in the middle of the empty rug.
+Beautiful contrast between cozy warm amber light and deep cool blue shadows. Keep every prop legible, tactile and colorful, perfectly art-directed 3D family animation film rendering. No people, characters, animals, text, lettering, logos, interface elements or borders.
+```
+
+## [rooms/bath-night.webp](../public/rooms/bath-night.webp)
+
+Referensi [rooms/bath.webp](../public/rooms/bath.webp)
+
+```text
+Use case: lighting-weather
+This exact wide 1672x941 landscape game scenery at NIGHT. Change only the time of day to a magical luminous tropical night. Freeze absolutely all objects, composition, empty center, floor, horizon and aspect ratio pixel for pixel. Gorgeous softly glowing crescent moon in upper right of the open sky, stars, wispy violet clouds, deep indigo sky with a hint of Milky Way. Cool blue-green moonlit foliage, sapphire mountains and silvery luminous waterfalls. A few tiny golden fireflies outside. Warm glowing wicker lamp at upper left and tiny golden fairy lights along the arch overhead. A soft pool of warm golden light in the middle of the empty rug.
+Beautiful contrast between cozy warm amber light and deep cool blue shadows. Keep every prop legible, tactile and colorful, perfectly art-directed 3D family animation film rendering. No people, characters, animals, text, lettering, logos, interface elements or borders.
+```
+
+## [rooms/bath-night-tall.webp](../public/rooms/bath-night-tall.webp)
+
+Referensi [rooms/bath-tall.webp](../public/rooms/bath-tall.webp)
+
+```text
+Use case: lighting-weather
+This exact very tall narrow 852x1846 phone portrait game scenery at NIGHT. Change only the time of day to a magical luminous tropical night. Freeze absolutely all objects, composition, empty center, floor, horizon and aspect ratio pixel for pixel. Gorgeous softly glowing crescent moon in upper right of the open sky, stars, wispy violet clouds, deep indigo sky with a hint of Milky Way. Cool blue-green moonlit foliage, sapphire mountains and silvery luminous waterfalls. A few tiny golden fireflies outside. Warm glowing wicker lamp at upper left and tiny golden fairy lights along the arch overhead. A soft pool of warm golden light in the middle of the empty rug.
+Beautiful contrast between cozy warm amber light and deep cool blue shadows. Keep every prop legible, tactile and colorful, perfectly art-directed 3D family animation film rendering. No people, characters, animals, text, lettering, logos, interface elements or borders.
+```
+
+## [rooms/garden-night.webp](../public/rooms/garden-night.webp)
+
+Referensi [rooms/garden.webp](../public/rooms/garden.webp)
+
+```text
+Use case: lighting-weather
+This exact wide 1672x941 landscape game scenery at NIGHT. Change only the time of day to a magical luminous tropical night. Freeze absolutely all objects, composition, empty center, floor, horizon and aspect ratio pixel for pixel. Gorgeous softly glowing crescent moon in upper right of the open sky, stars, wispy violet clouds, deep indigo sky with a hint of Milky Way. Cool blue-green moonlit foliage, sapphire mountains and silvery luminous waterfalls. A few tiny golden fireflies outside. Warm amber light glows from the little treehouse window and a delicate string of fairy lights on the tree branches. Luminous moonlight on the empty center of the lawn.
+Beautiful contrast between cozy warm amber light and deep cool blue shadows. Keep every prop legible, tactile and colorful, perfectly art-directed 3D family animation film rendering. No people, characters, animals, text, lettering, logos, interface elements or borders.
+```
+
+## [rooms/garden-night-tall.webp](../public/rooms/garden-night-tall.webp)
+
+Referensi [rooms/garden-tall.webp](../public/rooms/garden-tall.webp)
+
+```text
+Use case: lighting-weather
+This exact very tall narrow 852x1846 phone portrait game scenery at NIGHT. Change only the time of day to a magical luminous tropical night. Freeze absolutely all objects, composition, empty center, floor, horizon and aspect ratio pixel for pixel. Gorgeous softly glowing crescent moon in upper right of the open sky, stars, wispy violet clouds, deep indigo sky with a hint of Milky Way. Cool blue-green moonlit foliage, sapphire mountains and silvery luminous waterfalls. A few tiny golden fireflies outside. Warm amber light glows from the little treehouse window and a delicate string of fairy lights on the tree branches. Luminous moonlight on the empty center of the lawn.
+Beautiful contrast between cozy warm amber light and deep cool blue shadows. Keep every prop legible, tactile and colorful, perfectly art-directed 3D family animation film rendering. No people, characters, animals, text, lettering, logos, interface elements or borders.
+```

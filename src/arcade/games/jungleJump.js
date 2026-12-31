@@ -8,7 +8,7 @@ import { drawBananaCanvas, drawSoftronCanvas } from '../art.js';
 
 const MAX_HEARTS = 3;
 
-export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd }) {
+export function createJungleJumpGame({ container, audio, actor, onHudUpdate, onRoundEnd }) {
   const canvas = document.createElement('canvas');
   canvas.className = 'sf-arc-canvas';
   canvas.setAttribute('aria-label', 'Arena permainan Lompat Rimba');
@@ -63,6 +63,7 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
     jumpsLeft: 2,
     coyoteTimer: 0,
     jumpBuffer: 0,
+    landTimer: 0,
     invulnTimer: 0,
     spinAngle: 0,
     tilt: 0.08,
@@ -139,6 +140,7 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
     runner.jumpsLeft = 2;
     runner.coyoteTimer = 0.09;
     runner.jumpBuffer = 0;
+    runner.landTimer = 0;
     runner.invulnTimer = 0;
     runner.spinAngle = 0;
     runner.tilt = 0.08;
@@ -162,13 +164,13 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
         y: y + (Math.random() - 0.5) * 8,
         vx: -40 - Math.random() * 110,
         vy: -30 - Math.random() * 90,
-        r: 3 + Math.random() * 4.5,
+        r: 3 + Math.random() * 4.2,
         color,
-        life: 0.35 + Math.random() * 0.25,
-        maxLife: 0.6,
+        life: 0.34 + Math.random() * 0.24,
+        maxLife: 0.58,
       });
     }
-    if (particles.length > 70) particles.splice(0, particles.length - 70);
+    if (particles.length > 55) particles.splice(0, particles.length - 55);
   }
 
   function triggerJump() {
@@ -184,6 +186,7 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
       runner.jumpsLeft = 1;
       runner.coyoteTimer = 0;
       runner.jumpBuffer = 0;
+      runner.landTimer = 0;
       runner.scaleX = 0.82;
       runner.scaleY = 1.22;
       audio.playJump(false);
@@ -311,6 +314,7 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
 
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (runner.invulnTimer > 0) runner.invulnTimer = Math.max(0, runner.invulnTimer - dt);
+    if (runner.landTimer > 0) runner.landTimer = Math.max(0, runner.landTimer - dt);
     if (runner.moodTimer > 0) {
       runner.moodTimer -= dt;
       if (runner.moodTimer <= 0) runner.mood = 'happy';
@@ -350,10 +354,13 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
     runner.y += runner.vy * dt;
 
     if (runner.y >= 0) {
-      if (wasAirborne && runner.vy > 220) {
-        runner.scaleX = 1.22;
-        runner.scaleY = 0.8;
-        spawnDust(runner.x, groundY + 12, '#F4D896', 6);
+      if (wasAirborne) {
+        runner.landTimer = 0.14;
+        if (runner.vy > 220) {
+          runner.scaleX = 1.22;
+          runner.scaleY = 0.8;
+          spawnDust(runner.x, groundY + 12, '#F4D896', 6);
+        }
       }
       runner.y = 0;
       runner.vy = 0;
@@ -456,92 +463,241 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
 
   function drawBackground() {
     const sky = ctx.createLinearGradient(0, 0, 0, groundY);
-    sky.addColorStop(0, '#69D8F5');
-    sky.addColorStop(0.65, '#C4F7E6');
-    sky.addColorStop(1, '#FFF1C5');
+    sky.addColorStop(0, '#53CCF0');
+    sky.addColorStop(0.58, '#B8F3E5');
+    sky.addColorStop(1, '#FFF0C2');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, width, height);
 
-    // Matahari
-    ctx.fillStyle = 'rgba(255, 224, 102, 0.32)';
+    // Matahari + sorotan sinar lembut
+    const sunX = width - 84;
+    const sunY = 60;
+    ctx.save();
+    ctx.translate(sunX, sunY);
+    ctx.fillStyle = 'rgba(255, 245, 195, 0.15)';
+    for (let r = 0; r < 5; r++) {
+      ctx.save();
+      ctx.rotate(-0.55 + r * 0.34);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-16, groundY + 40);
+      ctx.lineTo(16, groundY + 40);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    const sunHalo = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 56);
+    sunHalo.addColorStop(0, 'rgba(255, 245, 175, 0.92)');
+    sunHalo.addColorStop(0.45, 'rgba(255, 224, 102, 0.36)');
+    sunHalo.addColorStop(1, 'rgba(255, 224, 102, 0)');
+    ctx.fillStyle = sunHalo;
     ctx.beginPath();
-    ctx.arc(width - 84, 62, 42, 0, Math.PI * 2);
+    ctx.arc(sunX, sunY, 56, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#FFE066';
+
+    ctx.fillStyle = '#FFE36E';
     ctx.beginPath();
-    ctx.arc(width - 84, 62, 24, 0, Math.PI * 2);
+    ctx.arc(sunX, sunY, 23, 0, Math.PI * 2);
     ctx.fill();
 
     // Awan parallax lambat
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
     for (let c = 0; c < 4; c++) {
-      const cx = width - (((distance * 0.08 + c * 260) % (width + 180)) - 90);
-      const cy = 48 + (c % 2) * 34;
+      const cx = width - (((distance * 0.06 + c * 260) % (width + 190)) - 95);
+      const cy = 46 + (c % 2) * 34;
+      ctx.fillStyle = 'rgba(210, 242, 246, 0.5)';
       ctx.beginPath();
-      ctx.arc(cx, cy, 18, 0, Math.PI * 2);
-      ctx.arc(cx + 18, cy - 6, 22, 0, Math.PI * 2);
-      ctx.arc(cx + 38, cy, 16, 0, Math.PI * 2);
+      ctx.ellipse(cx + 18, cy + 8, 32, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.84)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 17, 0, Math.PI * 2);
+      ctx.arc(cx + 18, cy - 6, 21, 0, Math.PI * 2);
+      ctx.arc(cx + 37, cy, 15, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Bukit tropis jauh
-    const hillOffset = (distance * 0.16) % 340;
-    ctx.fillStyle = '#47C7B2';
+    // Pegunungan jauh berkabut (parallax 0.09)
+    const ridgeOffset = (distance * 0.09) % 420;
+    const ridgeGrad = ctx.createLinearGradient(0, groundY - 170, 0, groundY);
+    ridgeGrad.addColorStop(0, '#4AB6B3');
+    ridgeGrad.addColorStop(1, '#98E3D9');
+    ctx.fillStyle = ridgeGrad;
+    ctx.beginPath();
+    ctx.moveTo(-420, groundY);
+    for (let x = -420; x < width + 420; x += 420) {
+      const rx = x - ridgeOffset;
+      ctx.lineTo(rx + 85, groundY - 110);
+      ctx.lineTo(rx + 185, groundY - 152);
+      ctx.lineTo(rx + 295, groundY - 96);
+      ctx.lineTo(rx + 420, groundY - 124);
+    }
+    ctx.lineTo(width + 420, groundY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Bukit rimba menengah bergradasi (parallax 0.18)
+    const hillOffset = (distance * 0.18) % 340;
+    const hillGrad = ctx.createLinearGradient(0, groundY - 125, 0, groundY);
+    hillGrad.addColorStop(0, '#37BE99');
+    hillGrad.addColorStop(1, '#26947A');
+    ctx.fillStyle = hillGrad;
     for (let x = -340; x < width + 340; x += 340) {
       ctx.beginPath();
-      ctx.arc(x - hillOffset + 170, groundY + 40, 190, Math.PI, 0);
+      ctx.arc(x - hillOffset + 170, groundY + 46, 185, Math.PI, 0);
       ctx.fill();
     }
 
-    // Semak & pohon palem menengah
+    // Kabut lembah halus untuk memisahkan latar belakang & jalur depan
+    const mist = ctx.createLinearGradient(0, groundY - 72, 0, groundY);
+    mist.addColorStop(0, 'rgba(225, 252, 240, 0)');
+    mist.addColorStop(1, 'rgba(225, 252, 240, 0.45)');
+    ctx.fillStyle = mist;
+    ctx.fillRect(0, groundY - 72, width, 72);
+
+    // Pohon palem & semak rimba menengah (parallax 0.42)
     const treeOffset = (distance * 0.42) % 240;
     for (let x = -240; x < width + 240; x += 240) {
       const tx = x - treeOffset + 90;
-      ctx.strokeStyle = '#9D6942';
-      ctx.lineWidth = 10;
+      const topX = tx + 7;
+      const topY = groundY - 114;
+
+      // Semak rendah di kaki pohon
+      ctx.fillStyle = '#2CA363';
+      ctx.beginPath();
+      ctx.arc(tx - 16, groundY + 2, 22, Math.PI, 0);
+      ctx.arc(tx + 12, groundY + 4, 26, Math.PI, 0);
+      ctx.fill();
+
+      // Batang palem dengan bayangan & highlight
+      ctx.strokeStyle = '#7F4F2E';
+      ctx.lineWidth = 11;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(tx, groundY);
-      ctx.quadraticCurveTo(tx - 10, groundY - 58, tx + 6, groundY - 108);
+      ctx.moveTo(tx, groundY + 2);
+      ctx.quadraticCurveTo(tx - 11, groundY - 58, topX, topY);
       ctx.stroke();
 
-      ctx.fillStyle = '#33B46F';
-      for (const a of [-2.4, -1.6, -0.6, 0.25]) {
+      ctx.strokeStyle = '#B57B4C';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(tx + 2, groundY);
+      ctx.quadraticCurveTo(tx - 8, groundY - 58, topX + 2, topY);
+      ctx.stroke();
+
+      // Mahkota daun palem berlapis
+      for (const [a, len, col] of [
+        [-2.55, 25, '#25945A'],
+        [-1.85, 27, '#2FAF6B'],
+        [-0.95, 28, '#47C978'],
+        [-0.15, 25, '#37B76E'],
+        [0.45, 21, '#25945A'],
+      ]) {
         ctx.save();
-        ctx.translate(tx + 6, groundY - 108);
+        ctx.translate(topX, topY);
         ctx.rotate(a);
+        ctx.fillStyle = col;
         ctx.beginPath();
-        ctx.ellipse(22, 0, 24, 8, 0, 0, Math.PI * 2);
+        ctx.ellipse(len * 0.85, 0, len, 7.5, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
     }
 
-    // Tanah jalur rimba
-    ctx.fillStyle = '#53BE63';
-    ctx.fillRect(0, groundY, width, 16);
-    ctx.fillStyle = '#7CE075';
-    ctx.fillRect(0, groundY, width, 6);
-    ctx.fillStyle = '#E0AE66';
-    ctx.fillRect(0, groundY + 14, width, height - groundY - 14);
-
-    // Tekstur batu & rumput bergerak
-    const trackOffset = distance % 68;
-    ctx.fillStyle = '#C9934C';
-    for (let x = -68; x < width + 68; x += 68) {
+    // Sulur tanaman gantung di tepi atas (parallax 0.56)
+    const vineOffset = (distance * 0.56) % 310;
+    const vineSway = reducedMotion() ? 0 : Math.sin(elapsed * 2.4) * 5;
+    for (let x = -310; x < width + 310; x += 310) {
+      const vx = x - vineOffset + 120;
+      const vLen = 46 + (Math.abs(Math.floor(x / 310)) % 2) * 18;
+      ctx.strokeStyle = '#2A8F56';
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.ellipse(x - trackOffset + 20, groundY + 34, 12, 4, 0, 0, Math.PI * 2);
+      ctx.moveTo(vx, -4);
+      ctx.quadraticCurveTo(vx + vineSway, vLen * 0.55, vx + vineSway * 1.4, vLen);
+      ctx.stroke();
+
+      ctx.fillStyle = '#47C978';
+      ctx.beginPath();
+      ctx.ellipse(vx + vineSway * 0.7 - 6, vLen * 0.55, 7, 3.5, -0.5, 0, Math.PI * 2);
+      ctx.ellipse(vx + vineSway * 1.2 + 5, vLen * 0.88, 6.5, 3.2, 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Tanah jalur rimba berlapis & bertekstur
+    const grassGrad = ctx.createLinearGradient(0, groundY, 0, groundY + 18);
+    grassGrad.addColorStop(0, '#7EE476');
+    grassGrad.addColorStop(0.45, '#4EC062');
+    grassGrad.addColorStop(1, '#319248');
+    ctx.fillStyle = grassGrad;
+    ctx.fillRect(0, groundY, width, 17);
+
+    const dirtGrad = ctx.createLinearGradient(0, groundY + 15, 0, height);
+    dirtGrad.addColorStop(0, '#E3B268');
+    dirtGrad.addColorStop(0.45, '#CA9047');
+    dirtGrad.addColorStop(1, '#A66E2E');
+    ctx.fillStyle = dirtGrad;
+    ctx.fillRect(0, groundY + 15, width, height - groundY - 15);
+
+    // Bayangan tipis di bawah tepi rumput
+    ctx.fillStyle = 'rgba(72, 43, 32, 0.14)';
+    ctx.fillRect(0, groundY + 15, width, 5);
+
+    // Kerikil & rumpun rumput bergerak
+    const trackOffset = distance % 72;
+    for (let x = -72; x < width + 72; x += 72) {
+      const gx = x - trackOffset;
+      // Rumpun rumput kecil
+      ctx.fillStyle = '#6BD86F';
+      ctx.beginPath();
+      ctx.moveTo(gx + 10, groundY + 2);
+      ctx.lineTo(gx + 14, groundY - 7);
+      ctx.lineTo(gx + 18, groundY + 2);
+      ctx.lineTo(gx + 22, groundY - 5);
+      ctx.lineTo(gx + 26, groundY + 2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Batu & kerikil jalur
+      ctx.fillStyle = 'rgba(130, 82, 34, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(gx + 24, groundY + 34, 11, 3.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 224, 166, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(gx + 22, groundY + 33, 6, 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(130, 82, 34, 0.32)';
+      ctx.beginPath();
+      ctx.ellipse(gx + 54, groundY + 49, 7, 2.5, 0, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
   function drawObstacle(obs) {
+    // Bayangan kontak di tanah
+    ctx.save();
+    const shadowW = obs.kind === 'toucan' ? 18 : obs.w * 0.56;
+    const shadowAlpha = obs.kind === 'toucan' ? 0.14 : 0.24;
+    ctx.fillStyle = `rgba(46, 26, 16, ${shadowAlpha})`;
+    ctx.beginPath();
+    ctx.ellipse(obs.x, groundY + 12, shadowW, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
     ctx.save();
     const oy = obs.kind === 'toucan' ? obs.y + Math.sin(obs.phase) * 8 : obs.y;
     ctx.translate(obs.x, oy);
 
     if (obs.kind === 'log') {
-      ctx.fillStyle = '#9B6037';
+      const logGrad = ctx.createLinearGradient(-obs.w / 2, 0, obs.w / 2, 0);
+      logGrad.addColorStop(0, '#B57444');
+      logGrad.addColorStop(0.55, '#8F562F');
+      logGrad.addColorStop(1, '#683B1F');
+      ctx.fillStyle = logGrad;
       ctx.strokeStyle = '#482b20';
       ctx.lineWidth = 2.6;
       ctx.beginPath();
@@ -553,20 +709,40 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#D7A06A';
+      // Garis serat kulit kayu
+      ctx.strokeStyle = 'rgba(72, 43, 32, 0.4)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-7, -4);
+      ctx.lineTo(-7, 13);
+      ctx.moveTo(6, -1);
+      ctx.lineTo(6, 15);
+      ctx.stroke();
+
+      // Potongan atas kayu dengan cincin pohon
+      const capGrad = ctx.createRadialGradient(-3, -obs.h / 2 + 5, 2, 0, -obs.h / 2 + 6, obs.w * 0.45);
+      capGrad.addColorStop(0, '#F1C692');
+      capGrad.addColorStop(1, '#C58A52');
+      ctx.fillStyle = capGrad;
+      ctx.strokeStyle = '#482b20';
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.ellipse(0, -obs.h / 2 + 6, obs.w * 0.42, 6, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Lumut hijau
-      ctx.fillStyle = '#49C46D';
+      // Lumut hijau cerah
+      ctx.fillStyle = '#56D478';
       ctx.beginPath();
       ctx.arc(-8, 6, 6, 0, Math.PI * 2);
-      ctx.arc(0, 9, 5, 0, Math.PI * 2);
+      ctx.arc(-1, 9, 5, 0, Math.PI * 2);
       ctx.fill();
     } else if (obs.kind === 'totem') {
-      ctx.fillStyle = '#B87E4E';
+      const totemGrad = ctx.createLinearGradient(-obs.w / 2, 0, obs.w / 2, 0);
+      totemGrad.addColorStop(0, '#D49A63');
+      totemGrad.addColorStop(0.55, '#B27744');
+      totemGrad.addColorStop(1, '#814F28');
+      ctx.fillStyle = totemGrad;
       ctx.strokeStyle = '#482b20';
       ctx.lineWidth = 2.6;
       ctx.beginPath();
@@ -578,38 +754,69 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
       ctx.fill();
       ctx.stroke();
 
+      // Sorotan tepi kiri
+      ctx.fillStyle = 'rgba(255, 236, 198, 0.28)';
+      ctx.fillRect(-obs.w / 2 + 3, -obs.h / 2 + 6, 5, obs.h - 12);
+
       // Ukiran tiki lucu
-      ctx.fillStyle = '#16B5A3';
-      ctx.fillRect(-obs.w / 2 + 4, -14, obs.w - 8, 10);
-      ctx.fillStyle = '#FFD15C';
+      const bandGrad = ctx.createLinearGradient(-obs.w / 2, -14, obs.w / 2, -4);
+      bandGrad.addColorStop(0, '#32DAC6');
+      bandGrad.addColorStop(1, '#0F9587');
+      ctx.fillStyle = bandGrad;
+      ctx.fillRect(-obs.w / 2 + 3, -14, obs.w - 6, 10);
+
+      ctx.fillStyle = '#FFE066';
       ctx.beginPath();
-      ctx.arc(-6, -22, 4, 0, Math.PI * 2);
-      ctx.arc(6, -22, 4, 0, Math.PI * 2);
+      ctx.arc(-6, -22, 4.2, 0, Math.PI * 2);
+      ctx.arc(6, -22, 4.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#482b20';
       ctx.beginPath();
-      ctx.arc(-6, -22, 1.8, 0, Math.PI * 2);
-      ctx.arc(6, -22, 1.8, 0, Math.PI * 2);
+      ctx.arc(-6, -22, 1.9, 0, Math.PI * 2);
+      ctx.arc(6, -22, 1.9, 0, Math.PI * 2);
       ctx.fill();
+
       ctx.fillStyle = '#FF6F59';
-      ctx.fillRect(-9, 8, 18, 8);
+      ctx.fillRect(-9, 8, 18, 9);
+      ctx.strokeStyle = '#FFF4D8';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-4, 9);
+      ctx.lineTo(-4, 16);
+      ctx.moveTo(4, 9);
+      ctx.lineTo(4, 16);
+      ctx.stroke();
     } else if (obs.kind === 'crab') {
       const hop = Math.abs(Math.sin(obs.phase)) * 4;
       ctx.translate(0, -hop);
-      ctx.fillStyle = '#FF6B57';
+      const crabGrad = ctx.createRadialGradient(-4, -3, 2, 0, 2, 20);
+      crabGrad.addColorStop(0, '#FF9680');
+      crabGrad.addColorStop(0.55, '#FF5C47');
+      crabGrad.addColorStop(1, '#C93224');
       ctx.strokeStyle = '#482b20';
       ctx.lineWidth = 2.4;
+
       // Capit
+      ctx.fillStyle = '#FF6B57';
       ctx.beginPath();
       ctx.arc(-18, -6, 6, 0, Math.PI * 2);
       ctx.arc(18, -6, 6, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      // Cangkang
+
+      // Cangkang bergradasi
+      ctx.fillStyle = crabGrad;
       ctx.beginPath();
       ctx.ellipse(0, 2, 18, 13, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+
+      // Kilau cangkang
+      ctx.fillStyle = 'rgba(255, 240, 230, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(-6, -3, 5, 2.6, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+
       // Mata
       ctx.fillStyle = '#FFF';
       ctx.beginPath();
@@ -626,25 +833,42 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
       const wing = Math.sin(obs.phase * 1.8) * 10;
       ctx.strokeStyle = '#482b20';
       ctx.lineWidth = 2.3;
+
       // Sayap
-      ctx.fillStyle = '#313742';
+      const wingGrad = ctx.createLinearGradient(0, -14, 10, 6);
+      wingGrad.addColorStop(0, '#4E5B70');
+      wingGrad.addColorStop(1, '#252B36');
+      ctx.fillStyle = wingGrad;
       ctx.beginPath();
       ctx.ellipse(4, -6 + wing * 0.5, 14, 7, -0.35, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      // Badan
-      ctx.fillStyle = '#3E4654';
+
+      // Badan bergradasi
+      const bodyGrad = ctx.createRadialGradient(0, -2, 2, 2, 2, 18);
+      bodyGrad.addColorStop(0, '#556175');
+      bodyGrad.addColorStop(1, '#2A313D');
+      ctx.fillStyle = bodyGrad;
       ctx.beginPath();
       ctx.ellipse(2, 2, 17, 11, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      // Dada kuning
-      ctx.fillStyle = '#FFD43B';
+
+      // Dada kuning cerah
+      const chestGrad = ctx.createRadialGradient(-9, 0, 1, -7, 2, 9);
+      chestGrad.addColorStop(0, '#FFF08A');
+      chestGrad.addColorStop(1, '#F7BD24');
+      ctx.fillStyle = chestGrad;
       ctx.beginPath();
-      ctx.ellipse(-7, 2, 8, 8, 0, 0, Math.PI * 2);
+      ctx.ellipse(-7, 2, 8.2, 8, 0, 0, Math.PI * 2);
       ctx.fill();
-      // Paruh oranye besar menghadap kiri
-      ctx.fillStyle = '#FF8C32';
+
+      // Paruh oranye tropis bergradasi
+      const beakGrad = ctx.createLinearGradient(-12, -4, -30, 5);
+      beakGrad.addColorStop(0, '#FFB833');
+      beakGrad.addColorStop(0.7, '#FF7B24');
+      beakGrad.addColorStop(1, '#D6451D');
+      ctx.fillStyle = beakGrad;
       ctx.beginPath();
       ctx.moveTo(-12, -4);
       ctx.quadraticCurveTo(-28, -4, -30, 4);
@@ -652,10 +876,15 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+
       // Mata
       ctx.fillStyle = '#482b20';
       ctx.beginPath();
       ctx.arc(-8, -2, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFF';
+      ctx.beginPath();
+      ctx.arc(-8.8, -2.8, 0.8, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -664,23 +893,39 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
 
   function render() {
     ctx.save();
-    if (shakeTime > 0) {
-      const mag = shakeTime * 20;
+    if (shakeTime > 0 && !reducedMotion()) {
+      const mag = shakeTime * 18;
       ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
     }
 
     drawBackground();
 
     // Bayangan Softron mengecil saat tinggi di udara
+    const runnerScale = Math.min(1.02, Math.max(0.82, height / 450));
     const shadowScale = clamp(1 + runner.y / 220, 0.35, 1);
-    ctx.fillStyle = 'rgba(72, 43, 32, 0.2)';
+    const shadowRx = 26 * runnerScale * shadowScale * (0.75 + 0.25 * runner.scaleX);
+    const shadowRy = 7.5 * runnerScale * shadowScale;
+    const shadowGrad = ctx.createRadialGradient(runner.x, groundY + 12, 2, runner.x, groundY + 12, shadowRx);
+    shadowGrad.addColorStop(0, 'rgba(46, 26, 16, 0.3)');
+    shadowGrad.addColorStop(1, 'rgba(46, 26, 16, 0)');
+    ctx.fillStyle = shadowGrad;
     ctx.beginPath();
-    ctx.ellipse(runner.x, groundY + 12, 24 * shadowScale, 7 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.ellipse(runner.x, groundY + 12, shadowRx, shadowRy, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Koleksi pisang
     for (const c of collectibles) {
-      drawBananaCanvas(ctx, c.x, c.y + Math.sin(c.bob) * 4, c.r, c.golden, Math.sin(c.bob) * 0.25);
+      const cy = c.y + Math.sin(c.bob) * 4;
+      if (c.golden) {
+        const aura = ctx.createRadialGradient(c.x, cy, 3, c.x, cy, c.r * 1.6);
+        aura.addColorStop(0, 'rgba(255, 232, 110, 0.5)');
+        aura.addColorStop(1, 'rgba(255, 232, 110, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(c.x, cy, c.r * 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      drawBananaCanvas(ctx, c.x, cy, c.r, c.golden, Math.sin(c.bob) * 0.25);
     }
 
     // Rintangan
@@ -693,20 +938,46 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
     if (!blinkInvuln) {
       const airborne = runner.y < -4;
       const tilt = runner.tilt + (reducedMotion() ? 0 : runner.spinAngle);
-      drawSoftronCanvas(ctx, {
-        x: runner.x,
-        y: groundY + runner.y - 16,
-        scale: Math.min(0.95, Math.max(0.76, height / 470)),
-        tilt,
-        mood: runner.mood,
-        withBasket: false,
-        runPhase: runner.runPhase,
-        airborne,
-        facing: 1,
-        blink: runner.isBlinking,
-        scaleX: runner.scaleX,
-        scaleY: runner.scaleY,
-      });
+      const pose =
+        runner.mood === 'hurt'
+          ? 'shock'
+          : airborne
+            ? 'jump'
+            : runner.landTimer > 0
+              ? 'land'
+              : 'run';
+      const runnerDrawY = groundY + runner.y - 22 * runnerScale;
+      if (actor) {
+        actor.draw(ctx, {
+          x: runner.x,
+          y: runnerDrawY,
+          scale: runnerScale,
+          tilt,
+          facing: 1,
+          pose,
+          mood: runner.mood,
+          phase: runner.runPhase,
+          blink: runner.isBlinking,
+          scaleX: runner.scaleX,
+          scaleY: runner.scaleY,
+          anchor: 'center',
+        });
+      } else {
+        drawSoftronCanvas(ctx, {
+          x: runner.x,
+          y: runnerDrawY,
+          scale: runnerScale,
+          tilt,
+          mood: runner.mood,
+          withBasket: false,
+          runPhase: runner.runPhase,
+          airborne,
+          facing: 1,
+          blink: runner.isBlinking,
+          scaleX: runner.scaleX,
+          scaleY: runner.scaleY,
+        });
+      }
     }
 
     // Partikel
@@ -806,6 +1077,9 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
   resize();
   resetState();
   render();
+  const unsubActor = actor?.onReady?.(() => {
+    if (!destroyed && state !== 'playing') render();
+  });
 
   return {
     start() {
@@ -839,6 +1113,7 @@ export function createJungleJumpGame({ container, audio, onHudUpdate, onRoundEnd
     destroy() {
       destroyed = true;
       stopLoop();
+      unsubActor?.();
       if (resizeObserver) resizeObserver.disconnect();
       window.removeEventListener('resize', resize);
       canvas.removeEventListener('pointerdown', onCanvasPointerDown);

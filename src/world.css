@@ -1,0 +1,75 @@
+.world-layer, .world-scene, .world-light, .world-cloud, .world-layer canvas, .world-light::before, .world-light::after {
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+}
+.world-layer canvas { width:100%; height:100% }
+#home[data-room] > picture .room, .world-layer {
+  scale:1.02;
+  transform-origin:50% 72%;
+  transition:opacity .85s,translate .6s ease-out;
+}
+.world-asleep { opacity:0 }
+.world-cloud { opacity:0; background:linear-gradient(#66788cd1,#54687fb8 30%,#33495f80 58%,#1c2f4659); transition:opacity 4s }
+.world-light::before, .world-light::after { content:''; opacity:0; transition:opacity 4s }
+.world-light::before { background:radial-gradient(ellipse at 8% 20%,#ffdf8382,transparent 72%),linear-gradient(140deg,transparent,#ffa4531c) }
+.world-light::after { background:radial-gradient(ellipse at 68% 33%,#ffdd8680,transparent 43%),linear-gradient(#852a705c,#ff772154 46%,#58236366) }
+#home[data-sky="morning"] .world-light::before, #home[data-sky="sunset"] .world-light::after { opacity:1 }
+#home[data-sky="night"] .moonlight { opacity:1 }
+body:not(.night) #home[data-room] .moonlight { transition:opacity 1.8s ease-in-out,translate .6s ease-out }
+#home[data-weather="cloudy"] .world-cloud { opacity:.42 }
+#home[data-weather="rain"] .world-cloud { opacity:1 }
+#home[data-sky="night"] .world-cloud { background:linear-gradient(#2b3550b8,#1a2440a6 45%,#0b142859) }
+#home[data-weather="rain"] #motes { opacity:0 }
+
+.room-nav {
+  position:absolute;
+  bottom:calc(var(--b) + 7dvh);
+  left:max(var(--edge),env(safe-area-inset-left));
+  display:flex;
+  align-items:center;
+  height:44px;
+  border-radius:30px;
+  background:linear-gradient(#784422,#4d2417);
+  color:var(--cream);
+  box-shadow:inset 0 0 0 2px #ffefbc,0 3px #a55924,0 5px 6px #32150766;
+  font:800 14px/1 'Baloo 2',sans-serif;
+  text-shadow:0 2px #3b1b0a;
+  text-align:center;
+}
+.room-nav [role="status"] { width:88px }
+.room-nav b { display:block; font-weight:800 }
+.room-dots { display:flex; gap:4px; justify-content:center; margin-top:4px }
+.room-dots i { width:5px; height:5px; border-radius:4px; background:#fbe6bc80 }
+.room-dots [aria-current] { background:#ffd444; width:13px }
+#home .room-nav button { width:44px; height:44px; display:grid; place-items:center; border-radius:50% }
+.room-nav svg {
+  width:31px;
+  height:31px;
+  padding:5px;
+  background:linear-gradient(#fffce3,#ffdc81);
+  border-radius:50%;
+  box-shadow:0 2px #c97a1f,inset 0 2px #fff;
+  fill:none;
+  stroke:#753e20;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  stroke-width:4;
+}
+.room-nav button:first-child path { transform:rotate(180deg); transform-origin:center }
+.tray-open .room-nav { visibility:hidden }
+@media (orientation:landscape) and (max-width:790px), (orientation:landscape) and (max-width:920px) and (max-aspect-ratio:17/10) {
+  .room-nav [role="status"] { position:absolute; width:100%; bottom:calc(100% + 4px) }
+  .room-nav b { paint-order:stroke fill; -webkit-text-stroke:3px #4d2417 }
+  .room-dots { display:none }
+}
+@media (max-aspect-ratio:1/1) {
+  #home[data-voice]:not([data-voice="idle"]) .room-nav { visibility:hidden }
+  .room-nav {
+    left:50%;
+    transform:translateX(-50%);
+    bottom:auto;
+    /* Center in the gap between the pet's feet and the tallest dock button. */
+    top:calc((var(--floor) + 95.6dvh - var(--b) - min(17vw,13.5dvh) - clamp(14px,4.25vw,24px) - 4px) / 2 - 22px);
+  }
+}

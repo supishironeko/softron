@@ -33,6 +33,36 @@ function glint(ctx, x, y, r) {
   ctx.fill()
 }
 
+// Cartoon stars circle his head. The far half is drawn before the head.
+export function orbit(ctx, time, amount, front) {
+  for (let i = 0; i < 5; i++) {
+    const angle = time * 3.5 + i * Math.PI * .4, z = Math.sin(angle)
+    if (z >= 0 !== front) continue
+    const size = 39 * (1 + .24 * z) * amount
+    if (size < 2) continue
+    ctx.save()
+    ctx.translate(579 + 318 * Math.cos(angle), 66 + 76 * z)
+    ctx.rotate(time * 2 + i)
+    ctx.beginPath()
+    for (let k = 0; k < 10; k++) {
+      const r = k % 2 ? size * .48 : size, a = k * Math.PI / 5 - Math.PI / 2
+      ctx.lineTo(r * Math.cos(a), r * Math.sin(a))
+    }
+    ctx.closePath()
+    const gold = ctx.createLinearGradient(0, -size, 0, size)
+    gold.addColorStop(0, '#fff9a8')
+    gold.addColorStop(.5, '#ffd42e')
+    gold.addColorStop(1, '#ff9a17')
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = size * .3
+    ctx.strokeStyle = '#8f4a12'
+    ctx.stroke()
+    ctx.fillStyle = gold
+    ctx.fill()
+    ctx.restore()
+  }
+}
+
 function heart(ctx, x, y, size, angle, gold) {
   ctx.save()
   ctx.translate(x, y)

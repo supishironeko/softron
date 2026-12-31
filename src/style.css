@@ -102,6 +102,15 @@ button:focus-visible, #pet:focus-visible { outline:4px solid white; box-shadow:0
 #voice,#toast,.notice { background:#fff9e7; color:var(--ink); padding:10px 20px; border-radius:24px; border:3px solid white; box-shadow:0 4px #e5a658,0 7px 12px #4e291a42; text-align:center; font-size:clamp(15px,1.3vw,23px) }
 #voice,#toast { position:absolute; left:50%; transform:translateX(-50%); width:max-content; max-width:88vw; z-index:5 }
 #toast { top:calc(var(--t) + 13%); pointer-events:none; animation:pop .18s ease-out }
+@media (min-aspect-ratio:1/1) {
+  #toast { top:calc(var(--t) + 11.8%) }
+  /* Trade places with the meters, so the choices never cover him. */
+  #home[data-echo] .stats { visibility:hidden }
+  #home #echo { bottom:auto; top:calc(var(--edge) + var(--t)) }
+  #home[data-echo]~#toast { top:calc(var(--edge) + var(--t) + 62px) }
+  /* The meters are away while a toy is out, so messages can stay above the ball. */
+  #home[data-playing]~#toast { top:calc(var(--t) + 14px) }
+}
 @keyframes pop { from {opacity:.05; translate:0 -10px} }
 #voice { bottom:calc(var(--b) + 21%); display:flex; align-items:center; gap:12px; pointer-events:auto; padding:7px 10px 7px 16px }
 #voice button { font-size:25px; height:30px; width:30px; color:white; background:#e46441; border-radius:50% }
@@ -114,6 +123,15 @@ button:focus-visible, #pet:focus-visible { outline:4px solid white; box-shadow:0
 .sleeping-text span:nth-child(2){animation-delay:1.1s}
 .sleeping-text span:nth-child(3){animation-delay:2.2s}
 @keyframes doze { 0%{opacity:0;transform:scale(.45) translate(0,12%)} 30%,72%{opacity:.95} 100%{transform:translate(120%,-165%) scale(1.06) rotate(14deg);opacity:0} }
+#echo { position:absolute; left:50%; bottom:calc(var(--b) + 21%); transform:translateX(-50%); display:flex; gap:5px; padding:6px; border-radius:26px; background:#572918eb; border:2px solid #ffefb4; box-shadow:0 3px #713818,0 5px 7px #4c210866; pointer-events:auto; z-index:5; animation:pop .2s ease-out }
+#home #echo button { min-height:40px; padding:0 12px; border-radius:20px; font-size:clamp(14px,1.25vw,19px); color:#fff9de; white-space:nowrap }
+#home #echo [aria-pressed=true] { background:linear-gradient(#fffce3,#ffdc81); color:#6d3a1c; box-shadow:0 2px #c97a1f }
+@media (max-aspect-ratio:1/1) {
+  #home[data-echo] :is(.room-nav,.side) { visibility:hidden }
+  #echo { bottom:auto; top:calc((var(--floor) + 95.6dvh - var(--b) - min(17vw,13.5dvh) - clamp(14px,4.25vw,24px) - 4px) / 2 - 26px) }
+}
+.party #glow { animation:party 1.1s linear infinite }
+@keyframes party { from { filter:hue-rotate(0) } 50% { background-color:#ff4fa52b } 75% { background-color:#3dd8ff2b } to { filter:hue-rotate(360deg) } }
 @media(hover:hover) {
   #home button:hover,#panel button:hover { filter:brightness(1.08); transform:translateY(-3px) scale(1.04) }
 }
@@ -144,6 +162,8 @@ body.reduced * { transition:none!important; animation:none!important }
   #home .dock .act b { font-size:clamp(14px,4.25vw,24px) }
   .dock .orb { border-width:3px; box-shadow:inset 0 3px #ffffff70,inset 0 -4px #63220130,0 3px var(--deep),0 5px #78301b,0 8px 9px #4c220e70 }
   #toast { top:calc(var(--t) + 17%) }
+  /* Only the gear stays up here while the ball or the balloon is out. */
+  #home:is([data-playing="ball"],[data-playing="balloon"])~#toast { top:calc(var(--t) + 12px); left:calc(50% - 32px); max-width:calc(100vw - 112px) }
 }
 @media (max-width:390px) {
   #home .profile { font-size:10.2px }

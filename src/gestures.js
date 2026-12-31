@@ -16,7 +16,7 @@ function samePart(a, b) {
 }
 
 export function bindGestures(canvas, {
-  point, hit, onAction, onLook, onStroke, sleeping, now = () => performance.now(),
+  point, hit, onAction, onLook, onStroke, onPress, onDrag, onRelease, sleeping, now = () => performance.now(),
 }) {
   let active = null, pending = null
   const doc = canvas.ownerDocument
@@ -46,6 +46,7 @@ export function bindGestures(canvas, {
     clearTimeout(press.timer)
     if (canvas.hasPointerCapture?.(press.id)) canvas.releasePointerCapture(press.id)
     if (press.stroking) onStroke(null)
+    onRelease?.()
   }
   function cancel() {
     clearTap()
@@ -77,6 +78,7 @@ export function bindGestures(canvas, {
     canvas.setPointerCapture?.(press.id)
     onLook(pos)
     if (!asleep) {
+      onPress?.(target)
       press.timer = setTimeout(() => {
         // Once a drag has started, its movement already decides the gesture.
         if (active !== press || press.distance >= STROKE) return
@@ -101,6 +103,7 @@ export function bindGestures(canvas, {
     const pos = point(event)
     onLook(pos)
     if (!active || active.asleep) return
+    onDrag?.(pos)
     const { upward, moved } = track(active, pos)
     if (moved && (active.held || active.distance >= STROKE && !upward)) stroke(active)
   }

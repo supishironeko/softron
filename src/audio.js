@@ -1,5 +1,43 @@
-// Each note is [start Hz, end Hz, duration, delay, gain, waveform].
+export const voiceStyles = [
+  { id: 'softron', label: 'Softron' },
+  { id: 'tupai', label: 'Tupai' },
+  { id: 'gorila', label: 'Gorila' },
+  { id: 'robot', label: 'Robot' },
+  { id: 'gua', label: 'Gua' },
+]
+// Playback speed also sets the pitch. `tail` keeps an echo ringing after the clip.
+const styles = {
+  softron: { rate: 1.33 },
+  tupai: { rate: 1.75 },
+  gorila: { rate: .72, bass: 7 },
+  robot: { rate: 1.2, ring: 55 },
+  gua: { rate: 1.25, echo: .17, tail: .8 },
+}
+
+// A tone with a quick pitch drop (`bend`), and a short burst of filtered noise.
+const thump = (from, to, bend, duration, gain, delay = 0, type = 'sine') => ({ from, to, bend, duration, gain, delay, type })
+const puff = (filter, from, to, duration, gain, delay = 0, attack = .004, q = .8) =>
+  ({ filter, from, to, duration, gain, delay, attack, q })
+
+// Each note is [start Hz, end Hz, duration, delay, gain, waveform], a thump or a puff.
 const effects = {
+  bounce: [thump(250, 105, .07, .13, .12), puff('lowpass', 900, 600, .04, .05)],
+  kick: [thump(180, 58, .06, .18, .16), puff('lowpass', 1600, 500, .055, .09)],
+  header: [thump(360, 185, .035, .11, .12), thump(690, 540, .02, .06, .03), puff('lowpass', 2100, 900, .035, .06)],
+  catch: [puff('bandpass', 1300, 800, .07, .09), thump(210, 150, .04, .09, .08), [660, 880, .13, .06, .045]],
+  pop: [puff('highpass', 900, 900, .055, .14, 0, .001), thump(560, 130, .04, .08, .1)],
+  inflate: [puff('bandpass', 420, 1900, .46, .1, 0, .26, 2), [170, 370, .43, 0, .03, 'triangle']],
+  // Drum skin: a fast falling sine plus the slap of a hand.
+  bongoLow: [thump(245, 152, .035, .3, .19), thump(390, 300, .02, .09, .035), puff('bandpass', 950, 800, .032, .1, 0, .001, 1.2)],
+  bongoHigh: [thump(420, 272, .028, .19, .16), thump(690, 560, .015, .06, .03), puff('bandpass', 1900, 1600, .024, .1, 0, .001, 1.2)],
+  squeak: [[880, 1520, .09, 0, .06], [1520, 980, .12, .085, .048]],
+  thunder: [puff('lowpass', 260, 60, 2, .26, 0, .1), puff('lowpass', 620, 90, .9, .12, .16, .05), [62, 38, 1.5, .05, .07]],
+  drip: [thump(720, 1560, .05, .1, .07), thump(980, 1900, .03, .06, .022, .09)],
+  swish: [puff('bandpass', 550, 2700, .2, .1, 0, .09, 1.4)],
+  rumble: [[96, 66, .32, 0, .09, 'triangle'], [118, 78, .27, .24, .08, 'triangle'], puff('lowpass', 280, 170, .55, .07, 0, .15)],
+  sneeze: [[410, 540, .18, 0, .045, 'triangle'], puff('bandpass', 2800, 900, .22, .17, .25, .008), thump(640, 220, .1, .19, .08, .25, 'triangle')],
+  sticker: [[784, 784, .2, 0, .06], [988, 988, .2, .07, .06], [1319, 1319, .38, .14, .07], [1976, 1976, .42, .17, .024], puff('highpass', 5500, 7000, .3, .025, .14, .03)],
+  cheer: [[523, 700, .34, 0, .036, 'triangle'], [659, 880, .34, .035, .032, 'triangle'], [784, 1047, .4, .07, .03, 'triangle'], puff('bandpass', 1300, 2300, .6, .06, 0, .18)],
   tap: [[570, 780, .065, 0, .065]],
   laugh: [[520, 880, .1, 0, .085], [620, 970, .12, .13, .085], [740, 540, .14, .29, .08]],
   wash: [[340, 560, .11, 0, .065], [470, 810, .13, .08, .07], [650, 1120, .14, .23, .06], [500, 830, .11, .36, .055]],
@@ -125,6 +163,195 @@ function tone(bus, time, start, end, duration, delay, gain, type = 'sine') {
   osc.stop(at + duration + .01)
 }
 
+const noises = new WeakMap()
+function noiseBuffer(ctx) {
+  let buffer = noises.get(ctx)
+  if (!buffer) {
+    const rate = ctx.sampleRate || 22050
+    buffer = ctx.createBuffer(1, rate * 2, rate)
+    const data = buffer.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+    noises.set(ctx, buffer)
+  }
+  return buffer
+}
+
+function filterNode(ctx, type, hz, q = .7) {
+  const filter = ctx.createBiquadFilter()
+  filter.type = type
+  filter.frequency.value = hz
+  filter.Q.value = q
+  return filter
+}
+
+function render(bus, time, part, gain = 1, pitch = 1) {
+  if (Array.isArray(part)) {
+    const [start, end, duration, delay, volume, type] = part
+    return tone(bus, time, start * pitch, end * pitch, duration, delay, volume * gain, type)
+  }
+  const ctx = bus.context
+  const at = time + part.delay
+  const env = ctx.createGain()
+  env.gain.setValueAtTime(0, at)
+  env.gain.linearRampToValueAtTime(part.gain * gain, at + (part.attack ?? .004))
+  env.gain.exponentialRampToValueAtTime(.0001, at + part.duration)
+  let source, input
+  if (part.filter) {
+    if (!ctx.createBiquadFilter) return
+    source = ctx.createBufferSource()
+    source.buffer = noiseBuffer(ctx)
+    source.loop = true
+    input = filterNode(ctx, part.filter, part.from * pitch, part.q)
+    input.frequency.setValueAtTime(part.from * pitch, at)
+    input.frequency.exponentialRampToValueAtTime(part.to * pitch, at + part.duration)
+    source.connect(input).connect(env)
+    source.start(at, Math.random())
+  } else {
+    source = ctx.createOscillator()
+    source.type = part.type
+    source.frequency.setValueAtTime(part.from * pitch, at)
+    source.frequency.exponentialRampToValueAtTime(part.to * pitch, at + part.bend)
+    source.connect(env)
+    source.start(at)
+  }
+  env.connect(bus)
+  source.stop(at + part.duration + .01)
+}
+
+const between = (min, max) => min + Math.random() * (max - min)
+
+// Build one looping or randomly timed layer of the surroundings at a time.
+function ambientScene(ctx, destination, { room, sky, weather }) {
+  const rain = /rain|storm|hujan/.test(weather)
+  const gusty = /wind|storm|angin/.test(weather)
+  const indoor = room === 'kitchen' || room === 'bath'
+  // Outdoor sounds arrive muffled and quieter through the walls.
+  const outside = indoor ? .28 : room === 'garden' ? 1 : .75
+  const out = ctx.createGain()
+  out.gain.setValueAtTime(0, ctx.currentTime)
+  out.gain.linearRampToValueAtTime(1, ctx.currentTime + 1.6)
+  out.connect(destination)
+  const loops = [], events = []
+
+  const loop = source => {
+    source.start(ctx.currentTime)
+    loops.push(source)
+    return source
+  }
+  const bed = (type, hz, volume, q) => {
+    const source = ctx.createBufferSource()
+    source.buffer = noiseBuffer(ctx)
+    source.loop = true
+    const level = ctx.createGain()
+    level.gain.value = volume
+    const filter = filterNode(ctx, type, hz, q)
+    source.connect(filter).connect(level).connect(out)
+    loop(source)
+    return { filter, level }
+  }
+  const sway = (param, hz, depth) => {
+    const lfo = ctx.createOscillator()
+    const amount = ctx.createGain()
+    lfo.frequency.value = hz
+    amount.gain.value = depth
+    lfo.connect(amount).connect(param)
+    loop(lfo)
+  }
+  const every = (min, max, play) => events.push({ min, max, play, next: ctx.currentTime + Math.random() * max })
+  const panned = () => {
+    if (!ctx.createStereoPanner) return out
+    const panner = ctx.createStereoPanner()
+    panner.pan.value = between(-.7, .7)
+    panner.connect(out)
+    return panner
+  }
+
+  // Slowly moving wind under every scene.
+  const wind = bed('lowpass', indoor ? 260 : 420, (gusty ? .11 : .065) * (indoor ? .5 : 1))
+  sway(wind.filter.frequency, gusty ? .13 : .07, gusty ? 210 : 130)
+  sway(wind.level.gain, .05, .025 * outside)
+
+  if (rain) {
+    bed('lowpass', indoor ? 1100 : 5200, .042 * outside + .008)
+    bed('highpass', 2600, .012 * outside)
+    every(.1, .45, at => render(panned(), at, thump(between(900, 2100), between(500, 900), .03, .05, .012 * outside)))
+  }
+
+  if (sky === 'morning' || sky === 'day') {
+    if (!rain) {
+      const [min, max] = sky === 'morning' ? [.9, 3.2] : [2.2, 6.5]
+      every(min, max, at => {
+        const bus = panned()
+        const base = between(2100, 3900)
+        const notes = 2 + Math.floor(Math.random() * 4)
+        const rise = Math.random() < .5
+        let delay = 0
+        for (let i = 0; i < notes; i++) {
+          const length = between(.045, .13)
+          const hz = base * between(.85, 1.2)
+          render(bus, at, [hz, hz * (rise ? between(1.08, 1.4) : between(.72, .93)), length, delay, between(.011, .022) * outside])
+          delay += length + between(.015, .09)
+        }
+      })
+    }
+  } else if (sky === 'sunset') {
+    const buzz = bed('bandpass', 5200, .026 * outside * (rain ? .3 : 1), 14)
+    sway(buzz.level.gain, 23, .017 * outside * (rain ? .3 : 1))
+    if (!rain) every(5, 11, at => render(panned(), at, [2600, 1900, .22, 0, .011 * outside]))
+  } else if (sky === 'night') {
+    const quiet = rain ? .35 : 1
+    for (const hz of [4300, 3750]) {
+      const bus = panned()
+      every(.55, 1.25, at => {
+        for (let i = 0; i < 3; i++) render(bus, at, [hz, hz * .99, .024, i * .036, .012 * outside * quiet])
+      })
+    }
+    if (!rain && !indoor) every(11, 26, at => {
+      const bus = panned()
+      render(bus, at, [410, 370, .34, 0, .016 * outside])
+      render(bus, at, [390, 340, .55, .46, .016 * outside])
+    })
+  }
+
+  if (room === 'kitchen') {
+    // A low stove hum and the crackle of the fire.
+    const hum = ctx.createOscillator()
+    const level = ctx.createGain()
+    hum.frequency.value = 98
+    level.gain.value = .011
+    hum.connect(level).connect(out)
+    loop(hum)
+    every(.09, .6, at => render(out, at, puff('highpass', between(1500, 3600), 2000, between(.012, .035), between(.008, .03), 0, .001)))
+  } else if (room === 'bath') {
+    every(.9, 2.8, at => {
+      const hz = between(650, 1100)
+      const bus = panned()
+      render(bus, at, thump(hz, hz * 2.1, .045, .09, .026))
+      render(bus, at, thump(hz, hz * 2.1, .045, .08, .008, .15))
+    })
+  }
+
+  return {
+    update() {
+      const now = ctx.currentTime
+      for (const event of events) {
+        // Never queue a backlog after the context has been suspended.
+        if (event.next < now) event.next = now + Math.random() * event.min
+        while (event.next < now + .5) {
+          event.play(event.next)
+          event.next += between(event.min, event.max)
+        }
+      }
+    },
+    stop(fade) {
+      const now = ctx.currentTime
+      out.gain.setTargetAtTime(0, now, fade / 4)
+      for (const source of loops) source.stop(now + fade)
+      loops[0].onended = () => out.disconnect()
+    },
+  }
+}
+
 function rms(samples) {
   let energy = 0
   for (const x of samples) energy += x * x
@@ -175,6 +402,11 @@ function microphoneMessage(error) {
 
 export function createAudio() {
   let ctx, fxBus, musicBus, musicTimer, voice
+  let ambienceBus, ambienceTimer, scene, sceneKey, place
+  let ambient = true
+  let style = 'softron'
+  // The latest recording only lives in memory for the current session.
+  let lastClip
   let lastReaction = -Infinity
   const activeReactions = new Set()
   let sound = true
@@ -187,6 +419,7 @@ export function createAudio() {
     const quiet = voice || page?.hidden
     fxBus.gain.setTargetAtTime(sound && !quiet ? 1 : 0, ctx.currentTime, .012)
     musicBus.gain.setTargetAtTime(music && !quiet ? 1 : 0, ctx.currentTime, .04)
+    mixAmbience(!quiet)
     if (!music || page?.hidden) {
       clearInterval(musicTimer)
       musicTimer = undefined
@@ -218,6 +451,28 @@ export function createAudio() {
     }
   }
 
+  function mixAmbience(audible) {
+    const live = audible && ambient && sound && !disposed && !!place && !!ctx.createBiquadFilter
+    ambienceBus.gain.setTargetAtTime(live ? 1 : 0, ctx.currentTime, live ? .3 : .02)
+    if (!live) return stopAmbience(.12)
+    const key = [place.room, place.sky, place.weather].join()
+    if (key !== sceneKey) {
+      scene?.stop(1.6)
+      scene = ambientScene(ctx, ambienceBus, place)
+      sceneKey = key
+    }
+    ambienceTimer ??= setInterval(() => {
+      if (ctx.state === 'running') scene?.update()
+    }, 250) ?? 0
+  }
+
+  function stopAmbience(fade) {
+    clearInterval(ambienceTimer)
+    ambienceTimer = undefined
+    scene?.stop(fade)
+    scene = sceneKey = undefined
+  }
+
   function unlock() {
     if (disposed) return
     if (!ctx || ctx.state === 'closed') {
@@ -227,6 +482,9 @@ export function createAudio() {
         ctx = new Context()
         fxBus = ctx.createGain()
         musicBus = ctx.createGain()
+        ambienceBus = ctx.createGain()
+        ambienceBus.connect(ctx.destination)
+        scene = sceneKey = undefined
         fxBus.connect(ctx.destination)
         musicBus.connect(ctx.destination)
         mix()
@@ -250,7 +508,7 @@ export function createAudio() {
     activeReactions.clear()
   }
 
-  async function react(part, side, variation = Math.random()) {
+  async function react(part, side, variation = Math.random(), { gain = 1, pitch = 1 } = {}) {
     if (!canPlay() || !Object.hasOwn(reactions, part)) return
     const now = performance.now()
     if (now - lastReaction < 145) return
@@ -263,7 +521,12 @@ export function createAudio() {
     const amount = Number.isFinite(variation) ? Math.min(1, Math.max(0, variation)) : .5
     const source = ctx.createBufferSource()
     source.buffer = synthesize(ctx, reactions[part], side, amount)
-    source.connect(fxBus)
+    if (pitch !== 1 && source.playbackRate) source.playbackRate.value = pitch
+    if (gain !== 1) {
+      const level = ctx.createGain()
+      level.gain.value = gain
+      source.connect(level).connect(fxBus)
+    } else source.connect(fxBus)
     source.onended = () => {
       activeReactions.delete(source)
       source.disconnect()
@@ -272,12 +535,24 @@ export function createAudio() {
     activeReactions.add(source)
   }
 
-  function play(name) {
-    if (name === 'punch') return react('belly')
-    if (Object.hasOwn(reactions, name)) return react(name)
+  const within = (value, min, max, fallback) => Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback
+
+  function play(name, options = {}) {
+    const gain = within(options.gain, 0, 2, 1)
+    const pitch = within(options.pitch, .25, 4, 1)
+    const pan = within(options.pan, -1, 1, 0)
+    const part = name === 'punch' ? 'belly' : name
+    if (Object.hasOwn(reactions, part)) return react(part, Math.sign(pan), undefined, { gain, pitch })
     if (!canPlay() || !Object.hasOwn(effects, name)) return
     unlock()
-    if (ctx) for (const note of effects[name]) tone(fxBus, ctx.currentTime, ...note)
+    if (!ctx) return
+    let bus = fxBus
+    if (pan && ctx.createStereoPanner) {
+      bus = ctx.createStereoPanner()
+      bus.pan.value = pan
+      bus.connect(fxBus)
+    }
+    for (const note of effects[name]) render(bus, ctx.currentTime, note, gain, pitch)
   }
 
   function releaseMic(session) {
@@ -304,6 +579,11 @@ export function createAudio() {
       }
     }
     releaseMic(session)
+    clearTimeout(session.tail)
+    for (const node of session.nodes ?? []) {
+      node.stop?.()
+      node.disconnect()
+    }
     if (session.source) {
       session.source.onended = null
       try { session.source.stop() } catch { /* playback failed before it started */ }
@@ -362,6 +642,73 @@ export function createAudio() {
     }, 20)
   }
 
+  function connectStyle(session, source, { bass, ring, echo }) {
+    const nodes = session.nodes = []
+    const add = node => (nodes.push(node), node)
+    const output = ctx.destination
+    if (bass && ctx.createBiquadFilter) {
+      const shelf = add(filterNode(ctx, 'lowshelf', 240))
+      shelf.gain.value = bass
+      source.connect(shelf).connect(output)
+    } else if (ring && ctx.createOscillator) {
+      // Blend a ring modulated copy with the dry voice so words stay clear.
+      const dry = add(ctx.createGain())
+      const modulated = add(ctx.createGain())
+      const carrier = add(ctx.createOscillator())
+      dry.gain.value = .5
+      modulated.gain.value = 0
+      carrier.frequency.value = ring
+      carrier.connect(modulated.gain)
+      source.connect(dry).connect(output)
+      source.connect(modulated).connect(output)
+      carrier.start()
+    } else if (echo && ctx.createDelay) {
+      const delay = add(ctx.createDelay(1))
+      const feedback = add(ctx.createGain())
+      const wet = add(ctx.createGain())
+      delay.delayTime.value = echo
+      feedback.gain.value = .34
+      wet.gain.value = .45
+      source.connect(output)
+      source.connect(delay).connect(feedback).connect(delay)
+      delay.connect(wet).connect(output)
+    } else source.connect(output)
+  }
+
+  // Only the decoded clip reaches the speakers. The live mic is disconnected.
+  function playClip(session, buffer, clip) {
+    const effect = styles[style]
+    const source = session.source = ctx.createBufferSource()
+    source.buffer = buffer
+    source.playbackRate.value = effect.rate
+    connectStyle(session, source, effect)
+    source.onended = () => {
+      if (effect.tail && session === voice) session.tail = setTimeout(() => finish(session), effect.tail * 1000)
+      else finish(session)
+    }
+    const start = ctx.currentTime
+    source.start(start, clip.from, clip.duration)
+    meterOutput(session, clip, start)
+    session.onState?.('playing')
+  }
+
+  function replayVoice(callbacks = lastClip?.callbacks) {
+    if (disposed || !lastClip || page?.hidden) return false
+    finish(voice)
+    stopReactions()
+    unlock()
+    if (!ctx?.createBufferSource) return false
+    const session = voice = { ...callbacks }
+    mix()
+    try {
+      playClip(session, lastClip.buffer, lastClip.clip)
+    } catch {
+      finish(session, 'Rekamannya belum bisa diputar. Coba bicara lagi, ya!')
+      return false
+    }
+    return true
+  }
+
   async function repeat(session, chunks) {
     if (voice !== session) return
     session.recording = false
@@ -379,16 +726,8 @@ export function createAudio() {
         if (voice !== session) return
         if (ctx.state !== 'running') return finish(session, 'Ketuk mikrofon lagi untuk mengaktifkan suara.')
       }
-      const source = session.source = ctx.createBufferSource()
-      source.buffer = buffer
-      source.playbackRate.value = 1.33
-      // Only the decoded clip reaches the speakers. The live mic is disconnected.
-      source.connect(ctx.destination)
-      source.onended = () => finish(session)
-      const start = ctx.currentTime
-      source.start(start, clip.from, clip.duration)
-      meterOutput(session, clip, start)
-      session.onState?.('playing')
+      lastClip = { buffer, clip, callbacks: session.callbacks }
+      playClip(session, buffer, clip)
     } catch {
       finish(session, 'Rekamannya belum bisa diputar. Coba bicara lagi, ya!')
     }
@@ -398,7 +737,9 @@ export function createAudio() {
     if (disposed) return
     finish(voice)
     stopReactions()
-    const session = voice = { ...callbacks }
+    const session = voice = { ...callbacks, callbacks }
+    // Silence effects and surroundings before the microphone opens.
+    mix()
     session.onState?.('requesting')
     if (globalThis.isSecureContext === false) return finish(session, 'Buka Softron lewat HTTPS agar mikrofon bisa dipakai.')
     unlock()
@@ -452,13 +793,23 @@ export function createAudio() {
       stopReactions()
       finish(voice)
     }
-    else if (music) unlock()
+    else if (music || (ctx && place)) unlock()
     mix()
   }
   page?.addEventListener('visibilitychange', onVisibility)
 
   return {
-    unlock, play, react, startVoice, stopVoice,
+    unlock, play, react, startVoice, stopVoice, replayVoice,
+    setAmbience({ room = 'home', sky = 'day', weather = 'clear' } = {}) {
+      place = { room: String(room), sky: String(sky), weather: String(weather) }
+      mix()
+    },
+    setAmbient(enabled) { ambient = !!enabled; mix() },
+    setVoiceStyle(id) {
+      if (!Object.hasOwn(styles, id)) return false
+      style = id
+      return true
+    },
     cancelVoice: () => finish(voice),
     setSound(enabled) { sound = !!enabled; if (!sound) stopReactions(); mix() },
     setMusic(enabled) { music = !!enabled; if (music) unlock(); mix() },
@@ -467,6 +818,8 @@ export function createAudio() {
       music = false
       stopReactions()
       finish(voice)
+      if (ctx) stopAmbience(.05)
+      lastClip = undefined
       clearInterval(musicTimer)
       page?.removeEventListener('visibilitychange', onVisibility)
       if (ctx && ctx.state !== 'closed') ctx.close().catch(() => {})

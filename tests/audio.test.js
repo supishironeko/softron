@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createAudio } from '../src/audio.js'
+import { createAudio, voiceStyles } from '../src/audio.js'
 
 // Stub the native permission prompt, recorder and graph. No microphone or
 // real-time waits are required in CI. Each test owns its voice session.
@@ -12,20 +12,35 @@ function setup(t) {
   const device = { getUserMedia: async () => stream }
   const pcm = new Float32Array(8000)
   pcm.fill(.18, 1000, 2000)
-  const fake = { signal: .1, now: 0 }
+  const fake = { signal: .1, now: 0, sources: [], intervals: new Map(), ids: 0 }
 
+  const param = () => ({
+    value: 0, setTargetAtTime() {}, setValueAtTime() {},
+    linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {},
+  })
   const node = () => ({
+    context: fake.context,
     connect: target => target,
     disconnect() { this.disconnected = true },
-    gain: { setTargetAtTime() {} },
+    gain: param(), frequency: param(), Q: param(), pan: param(), delayTime: param(),
     getFloatTimeDomainData: data => data.fill(fake.signal),
   })
+  // Scheduled sources remember whether they were given an end.
+  const scheduled = () => {
+    const source = { ...node(), playbackRate: {}, start() {}, stop(at) { this.stopAt = at ?? 0 } }
+    fake.sources.push(source)
+    return source
+  }
   class Context {
     constructor() { fake.context = this }
     state = 'running'
     currentTime = 0
     createGain = node
     createMediaStreamSource = node
+    createOscillator = scheduled
+    createBiquadFilter = node
+    createStereoPanner = node
+    createDelay = node
     createAnalyser = node
     decodeAudioData = async () => ({ sampleRate: 1000, getChannelData: () => pcm })
     createBuffer(count, length, sampleRate) {
@@ -33,7 +48,13 @@ function setup(t) {
       return { sampleRate, duration: length / sampleRate, getChannelData: i => channels[i] }
     }
     createBufferSource() {
-      return { ...node(), playbackRate: {}, start(...args) { clips.push({ args, source: this }) }, stop() { this.stopped = true } }
+      const source = scheduled()
+      source.start = function (...args) {
+        // Looping noise belongs to effects and surroundings, not to clips.
+        if (!this.loop) clips.push({ args, source: this })
+      }
+      source.stop = function (at) { this.stopped = true; this.stopAt = at ?? 0 }
+      return source
     }
     async close() { this.state = 'closed' }
   }
@@ -57,7 +78,12 @@ function setup(t) {
   override('AudioContext', Context)
   override('MediaRecorder', Recorder)
   override('navigator', { mediaDevices: device })
-  t.mock.method(globalThis, 'setInterval', fn => { fake.tick = fn })
+  t.mock.method(globalThis, 'setInterval', fn => {
+    fake.tick = fn
+    fake.intervals.set(++fake.ids, fn)
+    return fake.ids
+  })
+  t.mock.method(globalThis, 'clearInterval', id => { fake.intervals.delete(id) })
   t.mock.method(globalThis, 'setTimeout', (fn, delay) => { fake.deadline = { fn, delay } })
   t.mock.method(performance, 'now', () => fake.now)
   const audio = createAudio()
@@ -453,4 +479,131 @@ test('new voice requests discard older results and hiding the page cancels captu
   assert.equal(track.stopped, true)
   assert.equal(states.at(-1), 'idle')
   assert.equal(clips.length, 0)
+})
+
+const newSounds = ['bounce', 'kick', 'header', 'catch', 'pop', 'inflate', 'bongoLow', 'bongoHigh', 'squeak',
+  'thunder', 'drip', 'swish', 'rumble', 'sneeze', 'sticker', 'cheer']
+
+test('every new sound is short, bounded and respects mute', async t => {
+  const { audio, fake } = setup(t)
+  for (const name of newSounds) {
+    const before = fake.sources.length
+    await audio.play(name, { gain: .8, pan: -.5, pitch: 1.2 })
+    const made = fake.sources.slice(before)
+    assert.ok(made.length >= 1 && made.length <= 8, name)
+    assert.ok(made.every(source => source.stopAt > 0 && source.stopAt < 2.2), name)
+  }
+  const count = fake.sources.length
+  audio.setSound(false)
+  for (const name of newSounds) await audio.play(name)
+  await audio.play('nothing')
+  assert.equal(fake.sources.length, count)
+})
+
+test('surroundings wait for audio, change smoothly and stop for arcade, mic, mute and hidden tabs', async t => {
+  const { audio, fake, page, start } = setup(t)
+  const running = () => fake.sources.filter(source => source.stopAt === undefined)
+  audio.setAmbience({ room: 'home', sky: 'day', weather: 'clear' })
+  assert.equal(fake.context, undefined)
+  audio.unlock()
+  const first = running()
+  assert.ok(first.length >= 2)
+  assert.equal(fake.intervals.size, 1)
+
+  audio.setAmbience({ room: 'home', sky: 'day', weather: 'clear' })
+  assert.deepEqual(running(), first)
+  audio.setAmbience({ room: 'garden', sky: 'night', weather: 'rain' })
+  assert.ok(first.every(source => source.stopAt > 0))
+  assert.ok(running().length >= 2)
+  assert.equal(fake.intervals.size, 1)
+
+  const silent = () => {
+    assert.equal(running().length, 0)
+    assert.equal(fake.intervals.size, 0)
+  }
+  audio.setAmbient(false)
+  silent()
+  audio.setAmbient(true)
+  assert.ok(running().length)
+  audio.setSound(false)
+  silent()
+  audio.setSound(true)
+  await start()
+  assert.equal(fake.intervals.size, 1, 'only the microphone meter remains')
+  assert.equal(running().length, 0)
+  audio.cancelVoice()
+  assert.ok(running().length)
+  page.hidden = true
+  page.dispatchEvent(new Event('visibilitychange'))
+  silent()
+  page.hidden = false
+  page.dispatchEvent(new Event('visibilitychange'))
+  assert.ok(running().length)
+  audio.dispose()
+  silent()
+})
+
+test('each surrounding schedules only a bounded number of short sounds', t => {
+  const { audio, fake } = setup(t)
+  audio.unlock()
+  for (const room of ['home', 'kitchen', 'bath', 'garden']) {
+    for (const sky of ['morning', 'day', 'sunset', 'night']) {
+      for (const weather of ['clear', 'rain']) {
+        audio.setAmbience({ room, sky, weather })
+        const before = fake.sources.length
+        const [update] = fake.intervals.values()
+        for (let i = 0; i < 40; i++) {
+          fake.context.currentTime += .25
+          update()
+        }
+        const made = fake.sources.slice(before)
+        assert.ok(made.length < 250, [room, sky, weather, made.length].join(' '))
+        assert.ok(made.every(source => source.stopAt < fake.context.currentTime + 4))
+      }
+    }
+  }
+  assert.equal(fake.intervals.size, 1)
+})
+
+test('voice styles change playback speed and the last recording can be replayed', async t => {
+  const { audio, fake, start, clips, states, levels } = setup(t)
+  assert.deepEqual(voiceStyles.map(style => style.id), ['softron', 'tupai', 'gorila', 'robot', 'gua'])
+  assert.equal(audio.replayVoice(), false)
+  assert.equal(audio.setVoiceStyle('naga'), false)
+  await start()
+  audio.stopVoice()
+  await settle()
+  assert.equal(clips[0].source.playbackRate.value, 1.33)
+  clips[0].source.onended()
+  assert.equal(states.at(-1), 'idle')
+
+  const rates = {}
+  for (const { id } of voiceStyles) {
+    assert.equal(audio.setVoiceStyle(id), true)
+    assert.equal(audio.replayVoice(), true)
+    const { source, args } = clips.at(-1)
+    rates[id] = source.playbackRate.value
+    assert.equal(args[1], clips[0].args[1])
+    assert.equal(states.at(-1), 'playing')
+    fake.context.currentTime += .2
+    fake.tick()
+    assert.ok(levels.at(-1) >= 0 && levels.at(-1) <= 1)
+    audio.cancelVoice()
+    assert.equal(source.disconnected, true)
+    assert.equal(states.at(-1), 'idle')
+  }
+  assert.ok(rates.tupai > 1.7 && rates.gorila < .75 && rates.softron === 1.33)
+})
+
+test('the cave echo keeps ringing briefly before returning to idle', async t => {
+  const { audio, fake, start, clips, states } = setup(t)
+  audio.setVoiceStyle('gua')
+  await start()
+  audio.stopVoice()
+  await settle()
+  clips[0].source.onended()
+  assert.equal(states.at(-1), 'playing')
+  assert.equal(fake.deadline.delay, 800)
+  fake.deadline.fn()
+  assert.equal(states.at(-1), 'idle')
 })

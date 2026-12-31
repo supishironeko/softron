@@ -20,6 +20,8 @@ test.beforeEach(async ({ page }) => {
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
       start.apply(this, args)
+      // Room ambience loops its noise. A repeated voice clip plays once.
+      if (this.loop) return
       probe.playbacks.push({
         rate: this.playbackRate.value,
         micReleased: probe.tracks.every(track => track.readyState === 'ended'),
@@ -56,6 +58,27 @@ test('Softron menutup mikrofon sebelum otomatis menirukan suara bernada tinggi',
   expect(plays).toHaveLength(1)
   expect(plays[0].rate).toBeGreaterThan(1)
   expect(plays[0].micReleased).toBe(true)
+})
+
+test('kalimat terakhir bisa diulang dengan suara lain tanpa merekam lagi', async ({ page }) => {
+  await record(page)
+  await expect(voice(page, 'playing')).toBeVisible({ timeout: 11000 })
+  const echo = page.locator('#echo')
+  await expect(echo).toBeHidden()
+  await expect(voice(page, 'idle')).toBeVisible({ timeout: 11000 })
+  await expect(echo).toBeVisible()
+  const xp = await page.evaluate(() => JSON.parse(localStorage.getItem('softron.progress.v1')).xp)
+  await echo.getByRole('button', { name: 'Robot' }).click()
+  await expect(voice(page, 'playing')).toBeVisible()
+  await expect(echo).toBeHidden()
+  await expect(voice(page, 'idle')).toBeVisible({ timeout: 11000 })
+  await expect(echo.getByRole('button', { name: 'Robot' })).toHaveAttribute('aria-pressed', 'true')
+  const after = await page.evaluate(() => ({
+    requests: window.voiceProbe.requests, plays: window.voiceProbe.playbacks.length,
+    xp: JSON.parse(localStorage.getItem('softron.progress.v1')).xp,
+    style: JSON.parse(localStorage.getItem('softron.options.v1')).voiceStyle,
+  }))
+  expect(after).toEqual({ requests: 1, plays: 2, xp, style: 'robot' })
 })
 
 test('membatalkan rekaman melepas mikrofon tanpa memutar ulang', async ({ page }) => {

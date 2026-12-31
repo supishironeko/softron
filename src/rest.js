@@ -30,6 +30,8 @@ export function sampleMoodIdle(t, state, reduced = false) {
       eyeY: .55 * cue,
       brow: -.18 * cue,
       tail: -.05 * cue,
+      pitch: .4 * cue,
+      cue: cue > .6 ? 'rumble' : null,
     }
   }
   if (dirty) {
@@ -46,6 +48,22 @@ export function sampleMoodIdle(t, state, reduced = false) {
       eyeY: 0,
       brow: .26 * cue,
       tail: .04 * shake,
+    }
+  }
+  if (state.fun < 25) {
+    // A long sigh with drooping shoulders until somebody plays with him.
+    const cycle = ((t % 8.8) + 8.8) % 8.8
+    const sigh = pulse(cycle, 4.4, 1.2)
+    return {
+      kind: 'sad',
+      face: 'worry',
+      fold: 0,
+      headY: 13 + 11 * sigh,
+      headTilt: .05 + .03 * Math.sin(t * .8),
+      eyeY: .3 + .3 * sigh,
+      brow: .3 * sigh,
+      tail: -.1,
+      pitch: .3 + .3 * sigh,
     }
   }
   if (thriving) {

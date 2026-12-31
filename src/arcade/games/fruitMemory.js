@@ -21,7 +21,8 @@ function shuffleArray(list) {
   return arr;
 }
 
-export function createFruitMemoryGame({ container, audio, onHudUpdate, onRoundEnd }) {
+export function createFruitMemoryGame({ container, audio, actor, onHudUpdate, onRoundEnd }) {
+  void actor;
   let currentMode = MODES.challenge;
   let state = 'ready'; // 'ready' | 'peeking' | 'playing' | 'paused' | 'ended'
   let destroyed = false;
@@ -268,6 +269,19 @@ export function createFruitMemoryGame({ container, audio, onHudUpdate, onRoundEn
           ? `Hebat! Kombo x${combo} · +${gained} poin!`
           : `Cocok! ${first.label} · +${gained} poin`;
       syncCardClasses();
+      if (!document.body.classList.contains('reduced')) {
+        for (const matchedCard of [first, second]) {
+          const front = matchedCard.el?.querySelector('.sf-arc-tile-front');
+          front?.animate?.(
+            [
+              { boxShadow: '0 0 0 0 rgba(247, 186, 42, 0.75)' },
+              { boxShadow: '0 0 0 8px rgba(22, 181, 163, 0.35)' },
+              { boxShadow: '0 0 0 3px rgba(22, 181, 163, 0.25)' },
+            ],
+            { duration: 380, easing: 'ease-out' }
+          );
+        }
+      }
       emitHud();
 
       if (matchedPairs >= currentMode.pairs) {
@@ -280,7 +294,7 @@ export function createFruitMemoryGame({ container, audio, onHudUpdate, onRoundEn
       lockBoard = true;
       first.mismatch = true;
       second.mismatch = true;
-      banner.textContent = 'Belum cocok — ingat posisinya ya!';
+      banner.textContent = 'Belum cocok, ingat posisinya ya!';
       audio.playMismatch();
       syncCardClasses();
       emitHud();
