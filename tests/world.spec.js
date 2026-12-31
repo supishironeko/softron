@@ -319,3 +319,28 @@ test('mencubit pipi tidak menghentikan elusan dan tidak meninggalkan sentuhan', 
   await expect(pet).toHaveAttribute('data-action', 'idle', { timeout: 4000 })
   expect((await progress(page)).stats.pet).toBe(1)
 })
+
+test('kepala dibangun ulang setelah ponsel membuang memori grafis', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.webgl = []
+    const original = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+      const context = original.call(this, type, ...rest)
+      if (type === 'webgl' && context && !window.webgl.includes(context)) window.webgl.push(context)
+      return context
+    }
+  })
+  await page.goto('./')
+  await expect(page.locator('#pet.ready')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => window.webgl.length)).toBe(1)
+  await page.evaluate(() => window.webgl[0].getExtension('WEBGL_lose_context').loseContext())
+  await expect.poll(() => page.evaluate(() => window.webgl.length)).toBe(2)
+  expect(await page.evaluate(() => window.webgl[1].isContextLost())).toBe(false)
+  // Gambarnya tetap utuh: tengah wajah tidak bening.
+  expect(await page.evaluate(() => {
+    const canvas = document.querySelector('#pet')
+    const x = Math.round(canvas.width * .5), y = Math.round(canvas.height * .42)
+    return canvas.getContext('2d').getImageData(x, y, 1, 1).data[3]
+  })).toBeGreaterThan(240)
+  expect(await page.pageErrors()).toEqual([])
+})

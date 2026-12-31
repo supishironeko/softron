@@ -104,7 +104,7 @@ export function createPet(canvas, state, { onAction, reducedMotion, onMealCue, o
   const soft = createSoftness()
   const fx = createTouchFX()
   // Bending needs WebGL. Without it, or on a slow device, the flat rig still plays.
-  let warp = createWarp(), quality = 1, cost = 7, dirt = 0, light = null
+  let warp = createWarp(), rebuilds = 5, quality = 1, cost = 7, dirt = 0, light = null
   const { begin, mark, hit } = createAnatomy(ctx)
   let paused = false, ready = false, lastDraw = -Infinity, lastPose = 0, contact, food, headFrame
   let lastCue, lastGroomCue, lastRestCue, lastIdleCue = null, scrub = null, voice = 'idle'
@@ -514,6 +514,8 @@ export function createPet(canvas, state, { onAction, reducedMotion, onMealCue, o
     const delay = idle ? (reducedMotion() ? 65 : 30) : 15
     if (!ready || paused || document.hidden || now - lastDraw < delay) return
     lastDraw = now
+    // Phones may drop graphics memory in the background. Build the grid again on return.
+    if (warp && !warp.alive) warp = rebuilds-- > 0 ? createWarp() : null
     draw(now)
   }
   function resize() {
