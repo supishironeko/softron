@@ -8,13 +8,26 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon-192.png" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
-    <link rel="preload" as="image" href="./softron.webp" fetchpriority="high" />
-    <link rel="preload" as="image" href="./parts.webp" />
+    <script>
+      // Fetch the fur he was last seen in, so he never flashes another colour.
+      window.softronFur = ''
+      try {
+        var saved = JSON.parse(localStorage.getItem('softron.progress.v1')).outfit.fur
+        if (/^(black|gold|snow)$/.test(saved)) window.softronFur = 'fur/' + saved + '/'
+      } catch (e) { /* First visit. */ }
+      ;['softron', 'parts', 'faces'].forEach(function (name) {
+        var link = document.createElement('link')
+        link.rel = 'preload'
+        link.as = 'image'
+        if (name === 'softron') link.fetchPriority = 'high'
+        link.href = './' + window.softronFur + name + '.webp'
+        document.head.append(link)
+      })
+    </script>
     <link rel="preload" as="image" href="./shirts.webp" />
-    <link rel="preload" as="image" href="./faces.webp" />
     <title>Softron • Sahabat Rumah Pohon</title>
-    <script type="module" crossorigin src="./assets/index-B5hZOF6w.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BenUYgCf.css">
+    <script type="module" crossorigin src="./assets/index-ufak3wyt.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-B_jySeZE.css">
   </head>
   <body>
     <main id="home" aria-label="Rumah pohon Softron">
@@ -30,7 +43,8 @@
       <div id="stars" aria-hidden="true"></div>
       <div id="motes" aria-hidden="true"></div>
       <div id="stage">
-        <img class="standby" src="./softron.webp" alt="" draggable="false"/>
+        <img class="standby" alt="" draggable="false"/>
+        <script>document.querySelector('.standby').src = './' + window.softronFur + 'softron.webp'</script>
         <canvas id="pet" role="button" tabindex="0" aria-label="Softron. Ketuk untuk berinteraksi atau usap untuk mengelus."></canvas>
         <div id="particles" aria-hidden="true"></div>
       </div>
