@@ -187,7 +187,12 @@ export function drawPortrait(ctx, images, pose, outfit, contact, prop, mark) {
   for (const id of [outfit.glasses, outfit.hat]) {
     const layer = id && prop(id)
     if (!layer) continue
-    ctx.drawImage(layer, 0, -150, 1254, 850)
-    if (id === outfit.hat) mark('head', 0, layer, [0, 0, 1254, 850], [0, -150, 1254, 850])
+    const isHat = id === outfit.hat
+    // Subtle vertical follow-through on hats during jumps/bounces, and slight
+    // eye alignment offset on glasses matching smiling/gasping expressions.
+    const dx = !isHat && features[face] ? features[face].x * .5 : 0
+    const dy = isHat ? -Math.min(18, (pose.height || 0) * .065) : (features[face] ? features[face].y * .5 : 0)
+    ctx.drawImage(layer, dx, -150 + dy, 1254, 850)
+    if (isHat) mark('head', 0, layer, [0, 0, 1254, 850], [dx, -150 + dy, 1254, 850])
   }
 }

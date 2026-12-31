@@ -1,7 +1,7 @@
 import { createGroom } from './groom.js'
 import { createMeal } from './meal.js'
 import { reflexDuration, sampleReflex } from './reflex.js'
-import { createSleep, createWake, sampleDrowsy, sampleSleeping } from './rest.js'
+import { createSleep, createWake, sampleDrowsy, sampleMoodIdle, sampleSleeping } from './rest.js'
 
 const durations = {
   pet: 1.35, poke: .82, jump: 1.18, full: 1.55, wash: 2.3, sleep: 1.85,
@@ -47,6 +47,8 @@ export function createMotion({ random = Math.random, since = performance.now() }
     const slumber = sleeping && !sleepFrame ? sampleSleeping(t, reduced) : null
     const drowsy = !sleeping && !a && !food && !liveGroom && !stroke && voice === 'idle'
       ? sampleDrowsy(t, state.energy, reduced) : null
+    const moodIdle = !sleeping && !a && !food && !liveGroom && !stroke && voice === 'idle' && !drowsy
+      ? sampleMoodIdle(t, state, reduced) : null
     const rest = sleeping ? (sleepFrame ? sleepFrame.rest : 1) : (wakeFrame ? wakeFrame.rest : 0)
     const breathe = sin(t * (sleeping ? 1.55 : drowsy ? 1.9 : 2.45)) + .17 * sin(t * (sleeping ? 3.1 : 4.7))
     const reflex = a === 'punch' ? sampleReflex(contact.part, side, age, contact.variation) : null
@@ -297,6 +299,14 @@ export function createMotion({ random = Math.random, since = performance.now() }
       pose.brow += drowsy.brow
       pose.leftArm += drowsy.armLift
       pose.rightArm += drowsy.armLift
+    } else if (moodIdle) {
+      if (moodIdle.face) pose.face = moodIdle.face
+      pose.fold = Math.max(pose.fold, moodIdle.fold)
+      pose.headY += moodIdle.headY
+      pose.headTilt += moodIdle.headTilt
+      pose.eyeY = clamp(pose.eyeY + moodIdle.eyeY, -1, 1.2)
+      pose.brow += moodIdle.brow
+      pose.tail += moodIdle.tail
     }
     if (sleeping && !sleepFrame) pose.face = 'asleep'
 

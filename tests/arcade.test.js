@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createArcadeAudio } from '../src/arcade/audio.js'
 import {
   GAME_IDS,
   MAX_COINS_PER_ROUND,
@@ -49,4 +50,59 @@ test('rekor lokal aman saat penyimpanan tidak tersedia atau rusak dan menyimpan 
 
   store.set('softron_arcade_records_v1', '{broken')
   assert.equal(loadRecords()[GAME_IDS.JUNGLE].bestScore, 0)
+})
+
+test('audio arcade bebas gelombang kasar, langsung diam saat dibisukan atau tab tersembunyi', t => {
+  const oscs = []
+  class FakeAudioContext {
+    currentTime = 0
+    state = 'running'
+    destination = {}
+    createOscillator() {
+      const osc = {
+        type: 'sine',
+        stopped: false,
+        frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+        connect() {},
+        disconnect() {},
+        start() {},
+        stop() { this.stopped = true },
+      }
+      oscs.push(osc)
+      return osc
+    }
+    createGain() {
+      return {
+        gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} },
+        connect() {},
+        disconnect() {},
+      }
+    }
+    close() {}
+  }
+  const prevWindow = globalThis.window
+  const prevDoc = globalThis.document
+  globalThis.window = { AudioContext: FakeAudioContext }
+  globalThis.document = { hidden: false }
+  t.after(() => {
+    globalThis.window = prevWindow
+    globalThis.document = prevDoc
+  })
+
+  const audio = createArcadeAudio(true)
+  audio.playHurt()
+  assert.equal(oscs.length, 2)
+  assert.ok(oscs.every(o => o.type !== 'sawtooth'))
+
+  audio.setEnabled(false)
+  assert.ok(oscs.every(o => o.stopped))
+
+  audio.playVictory()
+  assert.equal(oscs.length, 2)
+
+  audio.setEnabled(true)
+  globalThis.document.hidden = true
+  audio.playCatch(2)
+  assert.equal(oscs.length, 2)
+  audio.destroy()
 })

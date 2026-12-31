@@ -7,6 +7,64 @@ export function drowsiness(energy) {
   return clamp((30 - energy) / 25)
 }
 
+// Subtle condition-aware idle behaviors when awake and calm: hungry tummy
+// check, dusty shake when hygiene is low, or cheerful tail perk when thriving.
+export function sampleMoodIdle(t, state, reduced = false) {
+  if (reduced || !state || state.sleeping || drowsiness(state.energy) > 0) return null
+  const hungry = Number.isFinite(state.hunger) && state.hunger < 25
+  const dirty = Number.isFinite(state.hygiene) && state.hygiene < 25
+  const thriving = Number.isFinite(state.hunger) && state.hunger >= 75
+    && Number.isFinite(state.hygiene) && state.hygiene >= 75
+    && state.fun >= 75 && state.energy >= 60
+
+  if (hungry) {
+    const cycle = ((t % 9.2) + 9.2) % 9.2
+    const cue = pulse(cycle, 4.1, .95)
+    if (cue <= .01) return null
+    return {
+      kind: 'hungry',
+      face: 'smile',
+      fold: .34 * cue,
+      headY: 10 * cue,
+      headTilt: .055 * cue,
+      eyeY: .55 * cue,
+      brow: -.18 * cue,
+      tail: -.05 * cue,
+    }
+  }
+  if (dirty) {
+    const cycle = ((t % 10.4) + 10.4) % 10.4
+    const cue = pulse(cycle, 4.6, .55)
+    if (cue <= .01) return null
+    const shake = Math.sin((cycle - 4.05) * 18) * cue
+    return {
+      kind: 'dirty',
+      face: 'smile',
+      fold: 0,
+      headY: 4 * cue,
+      headTilt: .085 * shake,
+      eyeY: 0,
+      brow: .26 * cue,
+      tail: .04 * shake,
+    }
+  }
+  if (thriving) {
+    const cycle = ((t % 11) + 11) % 11
+    const perk = pulse(cycle, 5.2, .75)
+    return {
+      kind: 'thriving',
+      face: null,
+      fold: 0,
+      headY: -4 * perk,
+      headTilt: .035 * Math.sin(t * 1.6) * perk,
+      eyeY: 0,
+      brow: .2 * perk,
+      tail: .035 * Math.sin(t * 3.1),
+    }
+  }
+  return null
+}
+
 // Gentle sleepy cues when Softron is awake with low energy: heavy eyelids,
 // slow head droop, and an occasional cozy yawn when idle.
 export function sampleDrowsy(t, energy, reduced = false) {

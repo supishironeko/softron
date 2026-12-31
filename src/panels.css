@@ -61,7 +61,7 @@
 #panel .outfits .tile { width:clamp(100px,10vw,144px) }
 #panel .tile[aria-pressed=true] { background:#dbfff2; border-color:#21caa8; box-shadow:0 3px #10a38a }
 #panel .remove i { font:800 50px/1 Nunito,sans-serif; color:#b38566 }
-.purchase { position:absolute; display:flex; justify-content:center; align-items:center; gap:10px; bottom:calc(100% + 14px); left:50%; transform:translateX(-50%); width:max-content; background:#fff9e8; border:2px solid white; box-shadow:0 4px 10px #70381869; border-radius:23px; padding:6px 8px 10px }
+.purchase { position:absolute; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px; bottom:calc(100% + 12px); left:50%; transform:translateX(-50%); width:max-content; max-width:calc(100% - 10px); background:#fff9e8; border:2px solid white; box-shadow:0 4px 10px #70381869; border-radius:23px; padding:6px 8px 9px }
 #panel .purchase button { height:38px; font-size:17px; padding:6px 12px }
 .present { width:min(134px,22dvh); filter:drop-shadow(0 7px 0 #dd9b3542); transform:rotate(-8deg) }
 .days { display:flex; gap:4px; width:100%; justify-content:center }
@@ -101,6 +101,8 @@
   .mission-list .art { width:32px }
   .tray-open .stats { visibility:hidden }
   .tray-open:has(#panel.wardrobe) { --floor:min(64%,calc(100% - 313px - var(--b))); --pet:min(50dvh,87vw,calc(100dvh - 410px)) }
+  .purchase { bottom:calc(100% + 8px); gap:6px; padding:5px 7px 7px }
+  #panel .purchase button { font-size:15px; height:35px; padding:5px 10px }
 }
 @media(max-height:630px) and (orientation:landscape) {
   .tray-open .top { visibility:hidden }

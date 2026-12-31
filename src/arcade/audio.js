@@ -11,8 +11,22 @@ export function createArcadeAudio(initialEnabled = true) {
   let destroyed = false;
   const activeNodes = new Set();
 
+  function stopAll() {
+    for (const osc of activeNodes) {
+      try {
+        osc.onended = null;
+        osc.stop();
+        osc.disconnect();
+      } catch {
+        // Abaikan
+      }
+    }
+    activeNodes.clear();
+  }
+
   function getContext() {
     if (destroyed || !enabled) return null;
+    if (typeof document !== 'undefined' && document.hidden) return null;
     if (typeof window === 'undefined') return null;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
@@ -83,11 +97,14 @@ export function createArcadeAudio(initialEnabled = true) {
     },
     setEnabled(next) {
       enabled = Boolean(next);
+      if (!enabled) stopAll();
     },
     toggle() {
       enabled = !enabled;
       if (enabled) {
         this.playClick();
+      } else {
+        stopAll();
       }
       return enabled;
     },
@@ -127,8 +144,8 @@ export function createArcadeAudio(initialEnabled = true) {
       }
     },
     playHurt() {
-      playTone({ freq: 240, endFreq: 110, duration: 0.18, type: 'sawtooth', gain: 0.1 });
-      playTone({ freq: 170, endFreq: 88, duration: 0.2, type: 'triangle', gain: 0.12, delay: 0.04 });
+      playTone({ freq: 235, endFreq: 112, duration: 0.17, type: 'triangle', gain: 0.085 });
+      playTone({ freq: 168, endFreq: 90, duration: 0.19, type: 'sine', gain: 0.11, delay: 0.04 });
     },
     playFlip() {
       playTone({ freq: 380, endFreq: 590, duration: 0.07, type: 'sine', gain: 0.1 });
@@ -170,15 +187,7 @@ export function createArcadeAudio(initialEnabled = true) {
     },
     destroy() {
       destroyed = true;
-      for (const osc of activeNodes) {
-        try {
-          osc.stop();
-          osc.disconnect();
-        } catch {
-          // Abaikan
-        }
-      }
-      activeNodes.clear();
+      stopAll();
       if (ctx) {
         try {
           ctx.close();

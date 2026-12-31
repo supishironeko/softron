@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createSleep, createWake, drowsiness, sampleDrowsy, sampleSleeping } from '../src/rest.js'
+import { createSleep, createWake, drowsiness, sampleDrowsy, sampleMoodIdle, sampleSleeping } from '../src/rest.js'
 import { createMotion } from '../src/motion.js'
 
 const fresh = () => createMotion({ since: 0, random: () => .5 })
@@ -95,4 +95,21 @@ test('motion menampilkan kantuk saat energi rendah, tidur penuh dan geliat bangu
   const awake = m.sample(7600, { fun: 80, energy: 100, sleeping: false })
   assert.equal(awake.action, '')
   assert.equal(awake.face, 'happy')
+})
+
+test('perilaku tenang alami menyesuaikan kondisi lapar, kotor, dan bugar tanpa gerak berlebih saat reduced', () => {
+  const hungry = sampleMoodIdle(4.1, { hunger: 12, hygiene: 80, fun: 80, energy: 80, sleeping: false }, false)
+  assert.equal(hungry.kind, 'hungry')
+  assert.ok(hungry.fold > .3 && hungry.eyeY > .4)
+
+  const dirty = sampleMoodIdle(4.6, { hunger: 80, hygiene: 15, fun: 80, energy: 80, sleeping: false }, false)
+  assert.equal(dirty.kind, 'dirty')
+  assert.ok(dirty.brow > .2)
+
+  const thriving = sampleMoodIdle(5.2, { hunger: 90, hygiene: 90, fun: 90, energy: 90, sleeping: false }, false)
+  assert.equal(thriving.kind, 'thriving')
+  assert.ok(thriving.brow > .15)
+
+  assert.equal(sampleMoodIdle(4.1, { hunger: 12, hygiene: 80, fun: 80, energy: 80, sleeping: false }, true), null)
+  assert.equal(sampleMoodIdle(4.1, { hunger: 12, hygiene: 80, fun: 80, energy: 10, sleeping: false }, false), null)
 })
